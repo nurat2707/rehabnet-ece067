@@ -19,7 +19,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 
 import numpy as np
-from dtaidistance import dtw_ndim
+from .dtw import dtw_ndim_distance  # same result as dtaidistance.dtw_ndim, no compiled extension needed
 
 from .angles import ANGLE_NAMES
 from .exercises import EXERCISES, resolve
@@ -148,7 +148,7 @@ class ReferenceModel:
                 continue
             b = self._key(r)
             w = max(3, int(self.window * max(len(a), len(b))), abs(len(a) - len(b)) + 2)
-            d.append((dtw_ndim.distance(a, b, window=w, use_c=True) / np.sqrt(len(a) + len(b)), i))
+            d.append((dtw_ndim_distance(a, b, window=w) / np.sqrt(len(a) + len(b)), i))
         d.sort()
         return d[: self.k]
 

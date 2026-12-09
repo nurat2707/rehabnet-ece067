@@ -54,7 +54,7 @@ Exercise library: arm abduction, arm V-W raise, push-up against a table, leg abd
 | UI-PRMD / KIMORE agreement | Spearman 0.64 / 0.34 | M2 |
 | Personal baseline | combined references AUC 0.705 vs 0.701 general | M4 |
 | Robustness (full model) | blur 13.5°, partly hidden 14.9°, far away 71 % detected / 23°, dark 12 % detected (app now warns "too dark") | M5 |
-| Speed | lite model 46 ms/frame on a 2-core laptop CPU; server 0.4 ms/frame | M1/M5 |
+| Speed | lite model 46 ms/frame on a 2-core laptop CPU; server ~1.5 ms/frame | M1/M5 |
 
 ## Milestones
 

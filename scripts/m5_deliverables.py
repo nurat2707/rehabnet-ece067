@@ -74,7 +74,7 @@ def build():
         ["Pose estimation, laptop CPU, full model", f"{sp_laptop.loc['full','median_ms_per_frame']:.0f} ms", "12 fps"],
         ["Pose estimation, 4-core cloud CPU, full model", f"{sp_kaggle.loc['full','median_ms']:.0f} ms", "43 fps"],
         ["Pose estimation in the browser (built-in browser pane, this laptop)", "50-65 ms", "full model, WebAssembly"],
-        ["Server: smoothing, angles, counting, scoring per frame", "0.4 ms", "measured replaying 30 fps recordings"],
+        ["Server: smoothing, angles, counting, scoring per frame", "1.5 ms", "average replaying a 30 fps recording; ~0.35 s when a repetition is scored"],
         ["Feedback delay after a repetition ends", "< 1.5 s", "score sent when the next repetition starts or after 1.5 s rest"],
     ], columns=["Step", "Time", "Note"])
     tests = pd.DataFrame([
@@ -130,7 +130,7 @@ def build():
         f"{cond.loc['small'].detected*100:.0f} % of frames, and a dark room was the one real failure "
         f"({cond.loc['dark'].detected*100:.0f} % detection). The app was therefore extended with a brightness check that asks "
         "the patient to turn on a light. The lite BlazePose model meets the proposal's 50 ms per frame target on a low-end "
-        "laptop CPU, and the server needs only 0.4 ms per frame. RehabNet can be started with one command, used from phones "
+        "laptop CPU, and the server needs about 1.5 ms per frame on average. RehabNet can be started with one command, used from phones "
         "over HTTPS on the local network, or deployed as a Docker container; documentation includes a user guide. All "
         "objectives of the proposal were achieved except a clinical pilot, which is the main future work.",
         ["system testing", "robustness", "real-time performance", "deployment", "Docker", "rehabilitation"])
@@ -151,7 +151,7 @@ def build():
         ("Issue found and fixed:", "darkness is the one condition the pipeline cannot handle, so the app now warns the patient "
                                    "when the room is too dark (tested in the real app with a dark and a bright camera feed)."),
         ("Real time:", "pose estimation runs on the patient's device; the lite model meets the proposal's 50 ms per frame "
-                       "target even on the project's low-end laptop CPU, and the server needs only 0.4 ms per frame."),
+                       "target even on the project's low-end laptop CPU, and the server needs about 1.5 ms per frame on average."),
         ("Deployment:", "one-command start on Windows, HTTPS mode for phones on the same Wi-Fi, Docker image for any cloud; "
                         "the app works offline (all libraries and models are served locally)."),
         ("Documentation:", "README, this report, a user guide for doctors and patients, and inline code documentation."),

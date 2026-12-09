@@ -77,6 +77,8 @@ tr.click { cursor: pointer; } tr.click:hover { background: #f8fafc; }
   text-align: center; transition: opacity .3s; }
 .stage .badge { position: absolute; top: .7rem; left: .7rem; background: rgba(15, 23, 42, .7); color: #fff;
   padding: .3rem .6rem; border-radius: 8px; font-size: .85rem; }
+.stage .stage-count { position: absolute; top: .6rem; right: .7rem; background: rgba(15, 23, 42, .75); color: #fff;
+  padding: .2rem .8rem; border-radius: 12px; font-size: 2.2rem; font-weight: 800; line-height: 1.2; }
 .counter { font-size: 4.2rem; font-weight: 800; color: var(--navy); line-height: 1; }
 .gauge { height: 16px; border-radius: 99px; background: #e8eef5; overflow: hidden; position: relative; }
 .gauge > span { position: absolute; left: 0; top: 0; bottom: 0; background: linear-gradient(90deg, var(--teal), var(--teal-l)); transition: width .1s; }
@@ -97,4 +99,15 @@ tr.click { cursor: pointer; } tr.click:hover { background: #f8fafc; }
 .kv { display: grid; grid-template-columns: auto 1fr; gap: .2rem 1rem; }
 .code { font-family: Consolas, monospace; background: #f1f5f9; padding: .15rem .4rem; border-radius: 6px; }
 .center { text-align: center; }
+
+/* phones */
+@media (max-width: 600px) {
+  .topbar { flex-wrap: wrap; gap: .1rem; padding: .4rem .7rem; }
+  .nav { width: 100%; flex-wrap: nowrap; overflow-x: auto; gap: .1rem; scrollbar-width: none; }
+  .nav a, .nav button { padding: .35rem .55rem; font-size: .92rem; white-space: nowrap; }
+  .card { overflow-x: auto; }
+  .card table { min-width: 520px; }
+  .counter { font-size: 3.2rem; }
+  .stage { max-height: 72vh; margin: 0 auto; }
+}
 .hide { display: none !important; }

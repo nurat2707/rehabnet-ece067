@@ -152,7 +152,7 @@ def m3():
         ("Live accuracy (unseen people):", f"correct vs incorrect AUC {allr.auc:.2f}; {allr.correct_told_good*100:.0f} % of "
                                             f"correct repetitions told 'good', {allr.incorrect_corrected*100:.0f} % of incorrect ones corrected; "
                                             f"mean score {allr.mean_score_correct:.0f} for correct vs {allr.mean_score_incorrect:.0f} for incorrect repetitions."),
-        ("Fast:", "the server needs about 0.4 ms per camera frame; pose estimation runs on the patient's device."),
+        ("Fast:", "the server needs about 1.5 ms per camera frame on average (about 0.35 s once per repetition to score it); pose estimation runs on the patient's device."),
         ("Secure:", "two-factor login, encrypted session data, lock-out, access control and audit log; 7 automated tests pass."),
     ])
     st = pd.DataFrame([
@@ -262,7 +262,7 @@ def m3():
     ])
     dk.stats("Milestone 3 in numbers", [
         ("2", "portals", "doctor and patient, one web app"),
-        ("0.4 ms", "server time per frame", "analysis engine, live"),
+        ("1.5 ms", "server time per frame", "average; scoring a repetition ~0.35 s"),
         (f"{allr.auc:.2f}", "live AUC", "correct vs incorrect, unseen people"),
         ("5 / 5", "reps in browser test", "same as offline analysis"),
         ("7 / 7", "automated tests pass", "incl. full live session"),

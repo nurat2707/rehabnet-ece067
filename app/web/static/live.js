@@ -23,6 +23,7 @@ export async function liveView(root, { assignment = null, exercise = null, side 
         <video id="vid" playsinline muted></video>
         <canvas id="cv"></canvas>
         <div class="badge hide" id="badge"></div>
+        <div class="stage-count hide" id="stageCount">0 / ${tgt}</div>
         <div class="overlay-msg hide" id="msg"></div>
       </div>
       <div class="card" id="setup" style="margin-top:1rem">
@@ -92,6 +93,8 @@ export async function liveView(root, { assignment = null, exercise = null, side 
       return;
     }
     cv.width = vid.videoWidth; cv.height = vid.videoHeight;
+    // match the stage to the picture: a phone held upright gives a tall picture, so the patient fills the screen
+    if (vid.videoWidth && vid.videoHeight) root.querySelector("#stage").style.aspectRatio = `${vid.videoWidth} / ${vid.videoHeight}`;
     ws = new WebSocket((location.protocol === "https:" ? "wss://" : "ws://") + location.host + "/ws/session");
     ws.onopen = () => ws.send(JSON.stringify({ type: "start", token: state.token, assignment_id: assignment?.id, exercise: exKey, side: sd, target: tgt, source: kind === "camera" ? "camera" : "video" }));
     ws.onmessage = (ev) => onEvent(JSON.parse(ev.data));
@@ -114,6 +117,7 @@ export async function liveView(root, { assignment = null, exercise = null, side 
       showMsg(kindIntro(), 4000);
       badge.textContent = e.personal ? "Using your personal baseline" : (source === "camera" ? "Live" : "Analysing video");
       badge.classList.remove("hide");
+      root.querySelector("#stageCount").classList.remove("hide");
       if (source === "camera") requestAnimationFrame(loop);
       else stepVideo();
     } else if (e.type === "error") {
@@ -122,6 +126,7 @@ export async function liveView(root, { assignment = null, exercise = null, side 
       root.querySelector("#gauge").style.width = Math.max(0, Math.min(100, e.progress * 100)) + "%";
     } else if (e.type === "rep_counted") {
       count = e.count; root.querySelector("#count").textContent = count;
+      root.querySelector("#stageCount").textContent = `${count} / ${tgt}`;
       if (navigator.vibrate) navigator.vibrate(60);
       if (count === tgt) { say("Well done, that was your last repetition."); showMsg("Target reached! You can finish the session.", 5000); }
     } else if (e.type === "rep_scored") {
