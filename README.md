@@ -51,10 +51,171 @@ Exercise library: arm abduction, arm V-W raise, push-up against a table, leg abd
 | Joint angles vs OptiTrack | 14.8° mean error; range of motion per repetition r = 0.81 | M1 |
 | Repetition counter | 92 % of reps found, 95 % precision; ±1 per 16-rep set (front/45°) | M2 |
 | Correct vs incorrect (physiotherapist labels) | AUC 0.71 (annotated reps), 0.68 live pipeline | M2, M3 |
+| Correct vs incorrect, **scoring v2** (live pipeline) | AUC **0.77** (was 0.68); incorrect reps corrected **65 %** (was 45 %); correct reps called good 73 % (was 68 %) | M6 |
 | UI-PRMD / KIMORE agreement | Spearman 0.64 / 0.34 | M2 |
 | Personal baseline | combined references AUC 0.705 vs 0.701 general | M4 |
 | Robustness (full model) | blur 13.5°, partly hidden 14.9°, far away 71 % detected / 23°, dark 12 % detected (app now warns "too dark") | M5 |
 | Speed | lite model 46 ms/frame on a 2-core laptop CPU; server 0.4 ms/frame | M1/M5 |
+
+## Scoring v2 (Milestone 6)
+
+The v1 score reduced each repetition to six global factors (DTW, NCC, range of motion, trunk stability, tempo,
+symmetry); on REHAB24-6 only 42 % of incorrect repetitions received a correction. v2 (`rehabnet/core/quality.py`):
+
+* **Body-frame posture signals** (`rehabnet/core/geometry.py`): arm plane (sideways vs forwards), wrist/elbow/knee/
+  ankle positions relative to the body, knee-over-toe, knee width, heel lift, forward / sideways trunk lean, hip and
+  shoulder tilt - measured in a frame attached to the body, so independent of where the camera stands.
+* Per-exercise **classifier trained on the physiotherapist's correct/incorrect labels** (L2 logistic regression on
+  rest/peak/range/curve-deviation features of the exercise's body region), blended with the v1 score.
+* Thresholds and a **range guard** on key measures (movement range, trunk lean) are calibrated on held-out people.
+* **Feedback** names the signal that makes the repetition look incorrect ("Raise your arm out to the side, not
+  forwards", "Keep your chest up", "Keep your standing leg straight and still", ...).
+
+Validation = the live pipeline, leave-one-person-out (`scripts/m6_quality_eval.py`, results in `results/m6/`):
+
+| Exercise | AUC v1 → v2 | Incorrect corrected v1 → v2 | Correct called good v1 → v2 |
+|---|---|---|---|
+| Arm abduction | 0.65 → 0.76 | 35 % → 69 % | 80 % → 71 % |
+| Arm V-W raise | 0.62 → 0.78 | 29 % → 64 % | 71 % → 72 % |
+| Push-up (table) | 0.80 → 0.82 | 57 % → 77 % | 66 % → 72 % |
+| Leg abduction | 0.73 → 0.82 | 54 % → 77 % | 72 % → 73 % |
+| Lunge | 0.57 → 0.70 | 56 % → 51 % | 52 % → 76 % |
+| Squat | 0.68 → 0.76 | 50 % → 57 % | 67 % → 72 % |
+| **All** | **0.68 → 0.77** | **45 % → 65 %** | **68 % → 73 %** |
+
+Rebuild: `scripts/m1_extract_rehab24.py --every 3`, `scripts/m2_build_reps.py`, `scripts/m6_build_signals.py`,
+`scripts/m6_quality_eval.py`, then `app/build_quality.py` (models in `app/data/references/quality_*.pkl`).
+Limits: model settings were chosen on the same 9 people (`scripts/m6_quality_explore.py`), so the numbers may be
+slightly optimistic; mistakes that REHAB24-6 does not contain (e.g. too-shallow squats - its correct squats vary
+widely in depth) are not learned and only get the v1 range-of-motion hint.
+
+## Live repetition counting (Milestone 7)
+
+Recorded videos counted well, but live sessions missed good repetitions. Causes found
+(`scripts/m7_counter_stress.py` replays every REHAB24-6 recording through the live engine under live conditions):
+
+* **Slow devices**: a live camera gives as many poses per second as the device manages; the engine dropped the
+  timing after 0.5 s gaps, so at 1.5 poses/s more than half of the repetitions were lost. Gaps up to 1.5 s are now
+  interpolated, and the browser switches to the faster "lite" pose model when it gets fewer than 12 poses/s.
+* **Fixed thresholds + heavy smoothing**: a repetition needed 25 % of the *reference* movement after a 0.8 s
+  smoothing that halves brisk repetitions. The counter now adapts to the patient's own recent movement
+  (`AdaptiveRepCounter`, 0.4 s smoothing), never below 15 % of the reference movement (jitter and fidgeting), and
+  ignores wobbles smaller than 40 % of the patient's typical repetition.
+* **Leg abduction** is counted on the angle between the two thighs (more reliable from one camera than hip abduction).
+* **"Try it" assumed the right side**: left-side arm/leg abduction or lunges counted nothing. One-sided exercises
+  without a prescribed side now count on the more-moving side and detect the side from the first repetitions
+  (moving shoulder / lifted foot / front foot).
+
+Repetitions found (share of annotated repetitions, people never seen by the counter thresholds):
+
+| Condition | Before | After |
+|---|---|---|
+| As recorded | 92.7 % | 94.8 % |
+| 1.5x faster / 2x faster | 88.7 % / 82.9 % | 91.7 % / 84.9 % |
+| 60 % / 40 % of the movement range | 86.1 % / 66.7 % | 91.2 % / 84.0 % |
+| 3 poses/s / 1.5 poses/s (slow laptop) | 92.1 % / 45.5 % | 94.4 % / 92.8 % |
+| Live combination (1.5x faster, 60 % range, 5 poses/s, jitter) | 77.8 % | 86.9 % |
+| False counts: standing still with jitter / real getting-ready periods | 0 / 2.2 per min | 0.01 / 3.6 per min |
+
+Arm abduction filmed side-on stays at 66 % (front / 45 deg: 100 %): the camera cannot see a sideways arm raise -
+the app asks the patient to face the camera.
+
+## Personal baseline with scoring v2 (Milestone 9)
+
+The personal baseline (Milestone 4) lets a doctor accept a patient's own movement, e.g. a limited range of motion.
+After scoring v2 it no longer did that: the shown score came from the general v2 model, so an accepted smaller range
+was still reported ("Squat a little deeper - aim for about 70 deg") on most repetitions. The general score also
+decided which repetitions became the baseline (>= 50; 5 needed). Now:
+
+* **The doctor approves the repetitions** (tick boxes in the session view; outliers unticked by default). The score
+  no longer decides; at least 5 are needed, and a new baseline replaces the old one.
+* **v2 follows the baseline for the size of the movement** (`QualityModel.personalise`, mode `count`). The counting
+  movement and duration are judged against the nearer of two references: the patient's approved baseline or the
+  typical correct repetition. An accepted, smaller range is not a mistake, moving further towards normal is never
+  penalised, and moving less than at baseline still is. Posture (trunk lean, knee alignment, arm path ...) is still
+  judged against the physiotherapist-labelled references.
+* Baseline repetitions are stored with all posture signals; personal counter limits use the live smoothing.
+* **Doctor screens:** a "Personal baselines" card (since when, repetitions, baseline range, recent range, Clear).
+  Progress and the PDF report show the range of motion in degrees against the baseline.
+
+Simulated patients (`scripts/m9_baseline_eval.py`, leave-one-person-out, live counter; every REHAB24-6 repetition
+scaled to 40 % of its range; baseline = a supervised session with 8 correct repetitions):
+
+| 40 % range | No baseline | Old baseline | New baseline |
+|---|---|---|---|
+| Correct reps told to move further | 53 % | 22 % | 6 % |
+| Correct reps called good | 88 % | 88 % | 91 % |
+| Incorrect reps corrected | 32 % | 24 % | 27 % |
+| Repetitions counted (recall) | 88.7 % | 92.3 % | 93.3 % |
+| Baseline could be set | - | 92 % | 96 % |
+
+At the full range a baseline changes almost nothing (incorrect corrected 66.5 % -> 66.7 %). Shrinking whole
+repetitions also shrinks their mistakes, so this simulation underrates error detection for limited-range patients.
+On a real squat recording at half range (`app/tests/test_baseline.py`), flagged correct repetitions drop from 58 % to
+8 %, while a 30 deg forward lean is still flagged on every repetition.
+
+## Doctor-created exercises (Milestone 8)
+
+Besides the six built-in exercises, a doctor can **create an exercise by performing it in front of the webcam**
+(Exercise library -> Create an exercise). Design and analysis: [docs/custom_exercises_design.md](docs/custom_exercises_design.md).
+
+1. **Describe it:** name, instructions, the body part it trains, one side or both (and which side you demonstrate),
+   camera position.
+2. **Record it:** do about 8 slow, correct repetitions. A video file can replace the webcam. As for patients, only
+   body landmarks leave the browser, never video.
+3. **Review it:** the system finds the repetitions and shows what it counts on (e.g. "right knee + left knee"). Untick
+   any repetition that should not be a reference.
+4. **Optional extra recordings:** another camera angle, or a "typical mistake" with the correction the patient
+   should hear.
+5. **Build:** your own recording is replayed through the live system as a self-check (repetitions counted, scored
+   as good, mistakes recognised).
+6. **Test and publish:** "Try it live", then publish. Published exercises are prescribed like the built-in ones and
+   can be shared with colleagues. Patients see an animated figure of your movement as the demonstration.
+
+A recorded exercise goes through the same live engine, counter, references, personal baseline, progress and reports
+as the built-in ones. What is different:
+
+* **Counting** uses a weighted combination of the chosen body part's joints. The weights are the dominant direction
+  of the *average* repetition, so movements that do not repeat with every repetition (fidgeting, arm swing)
+  average out. Asking for the body part matters: choosing "the most repetitive signal" by itself picked side effects
+  (pelvis tilt, arm swing) that count the doctor but not the patients.
+* **Form checks** compare each repetition with yours: range of motion, trunk/hip compensation, joints that should
+  stay still, left-right symmetry, tempo, movement path.
+  * Their tolerances are the typical person-to-person spread of correct repetitions, learned on REHAB24-6.
+  * How much each check matters was learned from physiotherapist labels of *other* exercises. Only deviations that
+    count against a repetition are used.
+  * A check far beyond its tolerance always triggers its correction.
+  * A recorded typical mistake names the problem in your words; it never flags a repetition on its own.
+* **Learning stage.** Subtle mistakes need examples. When reviewing a patient's session you can mark repetitions
+  correct or incorrect. With 40 judged repetitions (10 incorrect, 2+ patients), the same supervised model as the
+  built-in exercises is trained for the exercise.
+
+**How good is a recorded exercise?** Every built-in exercise was treated as new (`scripts/m8_custom_eval.py`):
+* **Doctors:** 70 recordings of one person's correct repetitions, filmed from the front or at 45°.
+* **Patients:** everyone else, counted under the Milestone 7 live conditions and scored against the
+  physiotherapists' labels.
+* **Tolerances:** learned without the exercise being evaluated.
+
+| | Built-in | Recorded by the doctor |
+|---|---|---|
+| Repetitions found, as recorded / live combination / 1.5 poses/s | 94.8 / 86.9 / 92.8 % | 91.9 / 83.7 / 89.6 % |
+| Precision of the count | 91.2 % | 90.5 % |
+| False counts while getting ready / standing still | 3.6 / 0.01 per min | 3.5 / 0.15 per min |
+| Mistakes put into correct repetitions and caught: 20° forward lean / 15° sideways lean / twice as fast / half range | 69 / 58 / 28 / 19 % | 71 / 57 / 36 / 15 % |
+| Physiotherapist-labelled mistakes: AUC / incorrect corrected / correct called good | 0.77 / 66 % / 73 % | 0.63 / 41 % / 68 % |
+| ... after the doctor judged repetitions of 2 / 4 / 6 patients (learning stage, AUC) | | 0.69 / 0.72 / 0.74 |
+
+* The recording found the stated number of repetitions in 96 % of recordings.
+* **Counting:** close to the built-in exercises.
+* **Clear mistakes:** a lean, rushing, compensation are caught as well as by the built-in exercises.
+* **Subtle mistakes:** the kind REHAB24-6's physiotherapists labelled are caught less often until the doctor has
+  judged some patients' repetitions. Without examples no method we tried got beyond AUC 0.63 from one
+  demonstration (design document, section 2.2).
+* **Per exercise:** results vary. Arm abduction's labelled mistakes are not seen at all without examples, and
+  lunges and squats are judged strictly; the strictness setting and the personal baseline adjust this.
+* **Recorded mistakes:** a demonstrated forward lean gave 41 % of the caught leaning repetitions your own wording.
+  It gave the wrong wording to 6 % of correct repetitions, and to 26 % in squats, where leaning forward is part of
+  the movement.
 
 ## Milestones
 
@@ -65,6 +226,10 @@ Exercise library: arm abduction, arm V-W raise, push-up against a table, leg abd
 | 3 | Web platform: backend API, doctor portal, patient portal, live feedback, security | `deliverables/M3/` |
 | 4 | Personal baselines, progress tracking, PDF reports | `deliverables/M4/` |
 | 5 | Testing, robustness, speed, deployment, documentation | `deliverables/M5/` (+ `RehabNet_User_Guide`) |
+| 6 | Scoring v2: posture signals + classifier from physiotherapist labels | this README, `results/m6/` |
+| 7 | Live repetition counting (slow devices, adaptive counter, side detection) | this README, `results/m7/` |
+| 8 | Doctor-created exercises (record, review, publish, learning stage) | this README, `docs/custom_exercises_design.md`, `results/m8/` |
+| 9 | Personal baseline reworked for scoring v2 | this README, `results/m9/` |
 
 All five milestones are done; each folder holds the report and slides as .docx/.pptx and .pdf.
 `deliverables/Final/` holds a 12-slide final-review deck (HTML + PDF; also imported into Adobe Express).

@@ -1,19 +1,28 @@
-// RehabNet single-page app: routing, login, doctor portal, patient portal.
-import { $, api, barChart, esc, fmtDate, lineChart, logout, modal, scoreColor, scorePill, setToken, sideText, state, toast, FACTOR } from "./ui.js";
+// RehabNet single-page app: shell, routing, sign-in, doctor portal, patient portal (design: docs/ui_redesign_plan.md).
+import { $, api, avatar, bar, barChart, delta, drawer, empty, esc, fmtDate, icon, kpi, lineChart, logout, modal, pageHead, ring,
+  scoreBand, scoreColor, scorePill, setToken, sideText, sparkline, state, toast, FACTOR } from "./ui.js";
 import { liveView } from "./live.js";
+import { figure, recordView } from "./record.js";
 
 const app = $("#app");
-const COLORS = ["#0F766E", "#122B4A", "#D97706", "#7C3AED", "#B91C1C", "#0369A1"];
+const COLORS = ["#0d7a71", "#155eef", "#b54708", "#7a5af8", "#c11574", "#027a48"];
+const STATUS = { draft: ["Draft", ""], published: ["Published", "good"], archived: ["Archived", "bad"] };
+const REGION_TEXT = { arms: "Arms and shoulders", legs: "Legs and hips", trunk: "Trunk", whole: "Whole body" };
+const REGION_HELP = { arms: "Shoulders, elbows", legs: "Hips, knees, legs", trunk: "Bending, upper body", whole: "All joints" };
 
 // ------------------------------------------------------------------ router
 const routes = [
   [/^#\/login$/, loginView],
   [/^#\/settings$/, settingsView],
   [/^#\/library$/, libraryView],
+  [/^#\/patients$/, patientsView],
   [/^#\/patient\/(\d+)$/, (m) => patientView(+m[1])],
   [/^#\/session\/(\d+)$/, (m) => sessionView(+m[1])],
   [/^#\/do\/(\d+)$/, (m) => doView(+m[1])],
-  [/^#\/try\/([a-z_]+)$/, (m) => tryView(m[1])],
+  [/^#\/try\/([a-z0-9_]+)$/, (m) => tryView(m[1])],
+  [/^#\/custom\/new$/, () => customNewView()],
+  [/^#\/custom\/(\d+)$/, (m) => customView(+m[1])],
+  [/^#\/custom\/(\d+)\/record\/(correct|mistake)$/, (m) => customRecordView(+m[1], m[2])],
   [/^#\/progress$/, () => myProgressView()],
   [/^#\/?$/, homeView],
 ];
@@ -24,13 +33,15 @@ async function router() {
   if (state.token && !state.user) {
     try { state.user = await api("/api/me"); } catch { return; }
   }
-  renderNav();
+  renderShell();
+  document.body.classList.remove("nav-open");
   for (const [re, fn] of routes) {
     const m = h.match(re);
     if (m) {
-      app.innerHTML = '<p class="muted">Loading…</p>';
-      try { await fn(m); } catch (e) { app.innerHTML = `<div class="error">${esc(e.message)}</div>`; }
-      app.focus();
+      app.innerHTML = `<div class="stack" aria-busy="true"><div class="skel" style="width:220px;height:24px"></div><div class="skel" style="height:120px"></div><div class="skel" style="height:260px"></div></div>`;
+      try { await fn(m); } catch (e) { app.innerHTML = `<div class="alert bad">${icon("alert")}<div>${esc(e.message)}</div></div>`; }
+      app.focus({ preventScroll: true });
+      window.scrollTo(0, 0);
       return;
     }
   }
@@ -38,32 +49,67 @@ async function router() {
 }
 window.addEventListener("hashchange", router);
 
-function renderNav() {
-  const nav = $("#nav");
-  if (!state.user) { nav.innerHTML = ""; return; }
-  const u = state.user, h = location.hash || "#/";
-  const link = (href, txt) => `<a href="${href}" class="${h === href ? "active" : ""}">${txt}</a>`;
-  nav.innerHTML = (u.role === "doctor"
-    ? link("#/", "Patients") + link("#/library", "Exercise library")
-    : link("#/", "My exercises") + link("#/progress", "My progress"))
-    + link("#/settings", "Account") + `<button id="logoutBtn" title="Log out ${esc(u.full_name)}">Log out</button>`;
+// ------------------------------------------------------------------ shell (sidebar)
+function renderShell() {
+  const u = state.user;
+  document.body.classList.toggle("auth", !u);
+  const sb = $("#sidebar");
+  if (!u) { sb.innerHTML = ""; return; }
+  const h = location.hash || "#/";
+  const active = (href, also = []) => (h === href || also.some((p) => h.startsWith(p)) ? "active" : "");
+  const link = (href, ic, text, also = []) => `<a class="sb-link ${active(href, also)}" href="${href}">${icon(ic)}<span>${text}</span></a>`;
+  const nav = u.role === "doctor"
+    ? `<div class="sb-section">Clinic</div><nav class="sb-nav">${link("#/", "home", "Overview")}${link("#/patients", "users", "Patients", ["#/patient/", "#/session/"])}${link("#/library", "library", "Exercise library", ["#/custom", "#/try"])}</nav>`
+    : `<div class="sb-section">My rehabilitation</div><nav class="sb-nav">${link("#/", "home", "Today", ["#/do/"])}${link("#/progress", "chart", "My progress", ["#/session/"])}</nav>`;
+  sb.innerHTML = `<a class="sb-brand" href="#/"><span class="logo">${brandMark()}</span><span>RehabNet<small>${u.role === "doctor" ? "Clinician portal" : "Patient app"}</small></span></a>
+    ${nav}
+    <div class="sb-section">Account</div><nav class="sb-nav">${link("#/settings", "settings", "Settings")}</nav>
+    <div class="sb-foot">
+      <div class="sb-user">${avatar(u.full_name, "sm")}<div class="who"><b>${esc(u.full_name)}</b><span>${u.role === "doctor" ? "Doctor" : "Patient"}</span></div>
+        <button id="logoutBtn" title="Sign out" aria-label="Sign out">${icon("logout")}</button></div>
+      <div class="sb-secure">${icon("lock", "sm")}<span>${u.mfa_enabled ? "Two-factor sign-in on" : "Data encrypted at rest"}</span></div>
+    </div>`;
   $("#logoutBtn").onclick = logout;
 }
+const brandMark = () => '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 15l5-7 4 5 3-4 6 8"/></svg>';
+$("#navToggle").onclick = () => document.body.classList.toggle("nav-open");
 
-// ------------------------------------------------------------------ login
+const greet = () => { const h = new Date().getHours(); return h < 12 ? "Good morning" : h < 18 ? "Good afternoon" : "Good evening"; };
+const firstName = (n) => String(n || "").replace(/^(dr\.?)\s+/i, "").split(" ")[0];
+const today = () => new Date().toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" });
+const bandText = { good: "Good", mid: "Needs a look", bad: "Needs correction", none: "–" };
+
+// ------------------------------------------------------------------ sign in
 async function loginView() {
-  renderNav();
+  state.user = null;
+  renderShell();
   app.innerHTML = `
-  <div class="card form-narrow">
-    <h1>Sign in to RehabNet</h1>
-    <p class="muted small">Doctors and patients use the same sign-in.</p>
-    <form id="f">
-      <label for="u">Username</label><input id="u" autocomplete="username" required>
-      <label for="p">Password</label><input id="p" type="password" autocomplete="current-password" required>
-      <div id="mfa" class="hide"><label for="c">6-digit code from your authenticator app</label><input id="c" inputmode="numeric" autocomplete="one-time-code" maxlength="6"></div>
-      <div id="err" class="error hide"></div>
-      <button class="btn big" style="width:100%;margin-top:1rem">Sign in</button>
-    </form>
+  <div class="auth-wrap">
+    <section class="auth-side">
+      <a class="sb-brand" href="#/login"><span class="logo">${brandMark()}</span><span>RehabNet<small>Remote physiotherapy</small></span></a>
+      <h1>Home exercise, measured like it was in the clinic.</h1>
+      <p class="lead">Patients exercise in front of any webcam. RehabNet counts every repetition, checks the form against correct demonstrations and gives feedback as they move. You see the progress.</p>
+      <div class="auth-points">
+        <div>${icon("activity")}<span><b>Live counting and feedback</b>Pose estimation runs on the patient's device, the video never leaves it.</span></div>
+        <div>${icon("layers")}<span><b>Your own exercises</b>Record an exercise yourself; it becomes the reference for your patients.</span></div>
+        <div>${icon("shield")}<span><b>Secure by design</b>Encrypted health data, two-factor sign-in and an audit log of every access.</span></div>
+      </div>
+      <div class="auth-foot">ECE-067 · RehabNet</div>
+    </section>
+    <section class="auth-main">
+      <div class="auth-card">
+        <h2>Sign in</h2><p class="muted">Doctors and patients use the same sign-in.</p>
+        <form id="f" novalidate>
+          <label for="u">Username</label><input id="u" autocomplete="username" required autofocus>
+          <label for="p">Password</label><input id="p" type="password" autocomplete="current-password" required>
+          <div id="mfa" class="hide"><label for="c">Authentication code</label><input id="c" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="6-digit code">
+            <div class="help">Open your authenticator app and enter the current code.</div></div>
+          <div id="err" class="error hide mt-s"></div>
+          <button class="btn big block" style="margin-top:20px">Sign in</button>
+        </form>
+        <p class="xs subtle mt-l">${icon("lock", "sm")} Your session is encrypted. Forgot your password? Ask your doctor to reset it.</p>
+      </div>
+    </section>
   </div>`;
   let mfaToken = null;
   $("#f").onsubmit = async (e) => {
@@ -77,7 +123,7 @@ async function loginView() {
       setToken(r.token); state.user = r.user;
       if (r.user.must_change_pw) { toast("Please choose your own password"); location.hash = "#/settings"; }
       else location.hash = "#/";
-    } catch (ex) { err.textContent = ex.message; err.classList.remove("hide"); }
+    } catch (ex) { err.innerHTML = `${icon("alert", "sm")}<span>${esc(ex.message)}</span>`; err.classList.remove("hide"); }
   };
 }
 
@@ -87,145 +133,230 @@ async function homeView() {
   return patientHome();
 }
 
-// ------------------------------------------------------------------ doctor
+// ------------------------------------------------------------------ doctor: overview
 async function doctorHome() {
-  const ps = await api("/api/patients");
+  const o = await api("/api/overview");
+  const u = state.user;
   app.innerHTML = `
-  <div class="row spread"><h1>Patients</h1><button class="btn" id="add">+ New patient</button></div>
-  ${state.user.mfa_enabled ? "" : `<p class="warn small">Two-factor login is off for your account. <a href="#/settings">Turn it on</a> to protect patient data.</p>`}
-  <div class="card">
-    ${ps.length ? `<table><thead><tr><th>Name</th><th>Condition</th><th>Exercises</th><th>Last session</th><th>Last score</th><th>This week</th></tr></thead><tbody>
-      ${ps.map((p) => `<tr class="click" data-id="${p.id}"><td><b>${esc(p.full_name)}</b><div class="small muted">${esc(p.username)}</div></td>
-        <td>${esc(p.condition || "–")}</td><td>${p.assignments}</td><td>${fmtDate(p.last_session)}</td><td>${scorePill(p.last_score)}</td>
-        <td>${p.adherence_week == null ? "–" : `<div class="progress" style="width:90px" title="${p.adherence_week}% of planned sessions"><span style="width:${p.adherence_week}%"></span></div>`}</td></tr>`).join("")}
-    </tbody></table>` : `<p class="muted">No patients yet. Add one to prescribe exercises.</p>`}
+  ${pageHead({ title: `${greet()}, ${esc(u.full_name.split(" ").slice(0, 2).join(" "))}`, sub: today(),
+    actions: `<a class="btn secondary" href="#/custom/new">${icon("record")}Record an exercise</a><button class="btn" id="add">${icon("plus")}New patient</button>` })}
+  ${u.mfa_enabled ? "" : `<div class="alert warn" style="margin-bottom:16px">${icon("shield")}<div><b>Two-factor sign-in is off.</b> Your account can open patient records - <a href="#/settings">turn it on</a> to protect them.</div></div>`}
+  <div class="kpis">
+    ${kpi("Active patients", `${o.active}<small> / ${o.patients}</small>`, { ic: "users", foot: "with an exercise program" })}
+    ${kpi("Sessions this week", o.sessions_week, { ic: "activity", foot: delta(o.sessions_week, o.sessions_prev) })}
+    ${kpi("Average score", o.score_week == null ? "–" : Math.round(o.score_week), { ic: "target", foot: delta(o.score_week, o.score_prev) })}
+    ${kpi("Adherence this week", o.adherence == null ? "–" : `${o.adherence}<small>%</small>`, { ic: "calendar", foot: "sessions done of those planned" })}
+  </div>
+  <div class="split mt">
+    <section class="panel"><div class="panel-head"><h2>Recent sessions</h2><a class="btn ghost small" href="#/patients">All patients ${icon("chevron-right", "sm")}</a></div>
+      ${o.recent.length ? `<div class="table-wrap"><table><thead><tr><th>Patient</th><th>Exercise</th><th>Repetitions</th><th>Score</th><th>When</th></tr></thead><tbody>
+      ${o.recent.map((x) => `<tr class="click" data-href="#/session/${x.id}"><td><div class="cell-user">${avatar(x.patient_name, "sm")}<b>${esc(x.patient_name)}</b></div></td>
+        <td>${esc(x.name)}${x.side ? ` <span class="muted">(${sideText(x.side)})</span>` : ""}</td><td class="num">${x.reps} / ${x.target_reps}</td><td>${scorePill(x.mean_score)}</td><td class="muted">${fmtDate(x.started)}</td></tr>`).join("")}
+      </tbody></table></div>` : empty("No sessions in the last two weeks", "Sessions appear here as soon as your patients exercise.", { ic: "activity" })}</section>
+    <section class="panel"><div class="panel-head"><h2>Needs attention</h2><span class="badge ${o.attention.length ? "warn" : "good"}">${o.attention.length}</span></div>
+      ${o.attention.length ? `<div class="list">${o.attention.map((a) => `<div class="list-item click" data-href="#/patient/${a.id}">${avatar(a.name, "sm")}<div class="grow"><div class="title">${esc(a.name)}</div><div class="meta">${esc(a.reason)}</div></div><span class="dot ${a.level === "warn" ? "d-warn" : a.level}"></span></div>`).join("")}</div>`
+        : empty("All on track", "No patient needs follow-up right now.", { ic: "check-circle" })}</section>
   </div>`;
-  app.querySelectorAll("tr[data-id]").forEach((tr) => (tr.onclick = () => (location.hash = "#/patient/" + tr.dataset.id)));
+  app.querySelectorAll("[data-href]").forEach((el) => (el.onclick = () => (location.hash = el.dataset.href)));
+  $("#add").onclick = newPatientDialog;
+}
+
+// ------------------------------------------------------------------ doctor: patients
+async function patientsView() {
+  const ps = await api("/api/patients");
+  const attention = (p) => p.assignments && (p.last_session == null || (p.adherence_week != null && p.adherence_week < 50) || (p.score_trend != null && p.score_trend <= -8));
+  let filter = "all", q = "";
+  app.innerHTML = `
+  ${pageHead({ title: "Patients", sub: `${ps.length} patient${ps.length === 1 ? "" : "s"} under your care`, actions: `<button class="btn" id="add">${icon("plus")}New patient</button>` })}
+  <section class="panel">
+    <div class="panel-head"><div class="search" style="width:min(320px,100%)">${icon("search")}<input id="q" placeholder="Search by name, username or condition" aria-label="Search patients"></div>
+      <div class="seg" role="tablist">${[["all", "All"], ["attention", "Needs attention"], ["inactive", "No program"]].map(([k, t]) => `<button data-f="${k}" class="${k === "all" ? "on" : ""}">${t}</button>`).join("")}</div></div>
+    <div id="tbl"></div>
+  </section>`;
+  const draw = () => {
+    const rows = ps.filter((p) => (filter === "all" || (filter === "attention" ? attention(p) : !p.assignments))
+      && (!q || `${p.full_name} ${p.username} ${p.condition || ""}`.toLowerCase().includes(q)));
+    $("#tbl").innerHTML = rows.length ? `<div class="table-wrap"><table><thead><tr><th>Patient</th><th>Condition</th><th>Program</th><th>This week</th><th>Score trend</th><th>Last score</th><th>Last session</th></tr></thead><tbody>
+      ${rows.map((p) => `<tr class="click" data-id="${p.id}"><td><div class="cell-user">${avatar(p.full_name)}<div><b>${esc(p.full_name)}</b><span class="sub">${esc(p.username)}</span></div></div></td>
+        <td>${p.condition ? esc(p.condition) : '<span class="subtle">–</span>'}</td>
+        <td>${p.assignments ? `${p.assignments} exercise${p.assignments > 1 ? "s" : ""}` : '<span class="badge">none</span>'}</td>
+        <td>${bar(p.adherence_week)}</td><td>${sparkline(p.recent_scores)}</td><td>${scorePill(p.last_score)}</td>
+        <td class="muted">${p.last_session ? fmtDate(p.last_session) : "never"}</td></tr>`).join("")}</tbody></table></div>`
+      : empty(ps.length ? "No patients match" : "No patients yet", ps.length ? "Try another search or filter." : "Add your first patient to prescribe exercises.", { ic: "users", action: ps.length ? "" : '<button class="btn" id="add2">New patient</button>' });
+    app.querySelectorAll("tr[data-id]").forEach((tr) => (tr.onclick = () => (location.hash = "#/patient/" + tr.dataset.id)));
+    if ($("#add2")) $("#add2").onclick = newPatientDialog;
+  };
+  draw();
+  $("#q").oninput = (e) => { q = e.target.value.trim().toLowerCase(); draw(); };
+  app.querySelectorAll("[data-f]").forEach((b) => (b.onclick = () => { filter = b.dataset.f; app.querySelectorAll("[data-f]").forEach((x) => x.classList.toggle("on", x === b)); draw(); }));
   $("#add").onclick = newPatientDialog;
 }
 
 function newPatientDialog() {
-  const m = modal(`<h2>New patient</h2><form id="np">
-    <label>Full name</label><input name="full_name" required>
-    <label>Username (for signing in)</label><input name="username" required pattern="[a-zA-Z0-9_.-]{3,}">
-    <label>Condition (optional)</label><input name="condition" placeholder="e.g. knee replacement, low back pain">
-    <label>Year of birth (optional)</label><input name="birth_year" type="number" min="1900" max="2026">
-    <div class="error hide" id="e"></div>
-    <div class="row" style="margin-top:1rem"><button class="btn">Create</button><button type="button" class="btn secondary" data-close>Cancel</button></div></form>`);
+  const m = modal(`<h2>New patient</h2><p class="muted small">The patient signs in with a temporary password and chooses their own the first time.</p><form id="np">
+    <div class="form-grid"><div><label>Full name</label><input name="full_name" required></div>
+    <div><label>Username</label><input name="username" required pattern="[a-zA-Z0-9_.-]{3,}" placeholder="e.g. a.raman"></div></div>
+    <div class="form-grid"><div><label>Condition <span class="subtle">(optional)</span></label><input name="condition" placeholder="e.g. knee replacement"></div>
+    <div><label>Year of birth <span class="subtle">(optional)</span></label><input name="birth_year" type="number" min="1900" max="2026"></div></div>
+    <div class="error hide mt" id="e"></div>
+    <div class="row" style="margin-top:20px;justify-content:flex-end"><button type="button" class="btn secondary" data-close>Cancel</button><button class="btn">Create patient</button></div></form>`);
   m.el.querySelector("#np").onsubmit = async (ev) => {
     ev.preventDefault();
     const fd = Object.fromEntries(new FormData(ev.target));
     if (!fd.birth_year) delete fd.birth_year; else fd.birth_year = +fd.birth_year;
     try {
       const r = await api("/api/patients", { method: "POST", body: fd });
-      m.el.innerHTML = `<h2>Patient created</h2><p>Give these sign-in details to <b>${esc(r.patient.full_name)}</b>. They will be asked to choose their own password the first time.</p>
-        <div class="kv"><span>Username</span><span class="code">${esc(r.patient.username)}</span><span>Temporary password</span><span class="code">${esc(r.temporary_password)}</span></div>
-        <div class="row" style="margin-top:1rem"><a class="btn" href="#/patient/${r.patient.id}" data-close>Open patient</a></div>`;
+      m.el.innerHTML = `<div class="row" style="gap:.8rem">${avatar(r.patient.full_name, "lg")}<div><h2 style="margin:0">Patient created</h2><div class="muted">${esc(r.patient.full_name)}</div></div></div>
+        <p class="mt">Give these sign-in details to the patient. They will choose their own password the first time.</p>
+        <div class="kv mt"><span>Username</span><span class="code">${esc(r.patient.username)}</span><span>Temporary password</span><span class="code">${esc(r.temporary_password)}</span></div>
+        <div class="row" style="margin-top:20px;justify-content:flex-end"><a class="btn" href="#/patient/${r.patient.id}" data-close>Open patient</a></div>`;
       m.el.querySelector("[data-close]").addEventListener("click", m.close);
     } catch (e) { const el = m.el.querySelector("#e"); el.textContent = e.message; el.classList.remove("hide"); }
   };
 }
 
-async function patientView(pid) {
+// ------------------------------------------------------------------ doctor: one patient
+async function patientView(pid, tab = "ov") {
   const [d, prog, exs] = await Promise.all([api(`/api/patients/${pid}`), api(`/api/patients/${pid}/progress`), api("/api/exercises")]);
   state.exercises = exs;
   const p = d.patient;
+  const active = d.assignments.filter((a) => a.active);
+  const meta = [p.condition && esc(p.condition), p.birth_year && `born ${p.birth_year}`, `@${esc(p.username)}`].filter(Boolean).join(" · ");
   app.innerHTML = `
-  <div class="row spread"><div><h1>${esc(p.full_name)}</h1><div class="muted small">${esc(p.username)}${p.condition ? " · " + esc(p.condition) : ""}${p.birth_year ? " · born " + p.birth_year : ""}</div></div>
-    <div class="row"><a class="btn secondary" href="/api/patients/${pid}/report.pdf" id="pdf" target="_blank">PDF report</a><button class="btn secondary" id="reset">Reset password</button></div></div>
-  <div class="tabs" role="tablist"><button class="active" data-t="ov">Overview</button><button data-t="ex">Exercises</button><button data-t="se">Sessions</button></div>
-  <section id="t-ov"></section><section id="t-ex" class="hide"></section><section id="t-se" class="hide"></section>`;
-  app.querySelectorAll(".tabs button").forEach((b) => (b.onclick = () => {
-    app.querySelectorAll(".tabs button").forEach((x) => x.classList.toggle("active", x === b));
-    ["ov", "ex", "se"].forEach((t) => $("#t-" + t).classList.toggle("hide", t !== b.dataset.t));
-  }));
-  $("#pdf").onclick = async (e) => {
-    e.preventDefault();
-    const blob = await api(`/api/patients/${pid}/report.pdf`);
-    window.open(URL.createObjectURL(blob), "_blank");
+  ${pageHead({ crumbs: [["Patients", "#/patients"], [p.full_name]],
+    title: `<span class="row" style="gap:.9rem">${avatar(p.full_name, "lg")}<span>${esc(p.full_name)}<span class="sub" style="display:block;font-size:14px;font-weight:400;color:var(--muted);margin-top:2px">${meta}</span></span></span>`,
+    actions: `<button class="btn secondary" id="pdf">${icon("download")}Report</button><button class="btn secondary" id="reset">${icon("key")}Reset password</button><button class="btn" id="prescribe">${icon("plus")}Prescribe exercise</button>` })}
+  <div class="tabs" role="tablist">
+    <button data-t="ov">${icon("chart", "sm")}Overview</button><button data-t="ex">${icon("layers", "sm")}Program <span class="count">${active.length}</span></button>
+    <button data-t="se">${icon("activity", "sm")}Sessions <span class="count">${d.sessions.length}</span></button><button data-t="bl">${icon("target", "sm")}Baselines <span class="count">${(d.baselines || []).length}</span></button></div>
+  <section id="t-ov"></section><section id="t-ex" class="hide"></section><section id="t-se" class="hide"></section><section id="t-bl" class="hide"></section>`;
+  const show = (t) => {
+    app.querySelectorAll(".tabs button").forEach((x) => x.classList.toggle("active", x.dataset.t === t));
+    ["ov", "ex", "se", "bl"].forEach((k) => $("#t-" + k).classList.toggle("hide", k !== t));
   };
+  app.querySelectorAll(".tabs button").forEach((b) => (b.onclick = () => show(b.dataset.t)));
+  show(tab);
+  $("#pdf").onclick = async () => window.open(URL.createObjectURL(await api(`/api/patients/${pid}/report.pdf`)), "_blank");
   $("#reset").onclick = async () => {
-    if (!confirm("Create a new temporary password for this patient?")) return;
+    if (!confirm("Create a new temporary password for this patient? Their current password stops working.")) return;
     const r = await api(`/api/patients/${pid}/reset_password`, { method: "POST" });
-    modal(`<h2>New temporary password</h2><p class="code">${esc(r.temporary_password)}</p><button class="btn" data-close>OK</button>`);
+    modal(`<h2>New temporary password</h2><p class="muted">Give it to ${esc(p.full_name)}; they choose their own password at the next sign-in.</p><p class="mt"><span class="code" style="font-size:16px">${esc(r.temporary_password)}</span></p><div class="row" style="justify-content:flex-end;margin-top:16px"><button class="btn" data-close>Done</button></div>`);
   };
+  $("#prescribe").onclick = () => prescribeDrawer(pid, exs);
   renderOverview($("#t-ov"), prog, d);
-  renderAssignments($("#t-ex"), pid, d.assignments, exs);
-  renderSessions($("#t-se"), d.sessions, pid);
+  renderAssignments($("#t-ex"), pid, d.assignments);
+  renderSessions($("#t-se"), d.sessions);
+  $("#t-bl").innerHTML = baselineCard(d, prog);
+  app.querySelectorAll("[data-blclear]").forEach((b) => (b.onclick = async () => {
+    if (!confirm("Clear this personal baseline? Later sessions will be scored against the general references only.")) return;
+    try { await api(`/api/patients/${pid}/baseline/${b.dataset.blclear}`, { method: "DELETE" }); toast("Baseline cleared"); patientView(pid, "bl"); }
+    catch (e) { toast(e.message, 4000); }
+  }));
 }
 
 function renderOverview(el, prog, d) {
   const wk = prog.weeks.filter((w) => w.planned);
+  const last = wk.length ? wk[wk.length - 1].adherence : null;
+  const recent = d.sessions.slice(0, 5).map((x) => x.mean_score).filter((v) => v != null);
+  const avg = recent.length ? Math.round(recent.reduce((a, b) => a + b, 0) / recent.length) : null;
   el.innerHTML = `
-  <div class="grid g3">
-    <div class="card"><div class="stat">${prog.total_sessions}</div><div class="stat-label">sessions in total</div></div>
-    <div class="card"><div class="stat">${wk.length ? (wk[wk.length - 1].adherence ?? "–") + "%" : "–"}</div><div class="stat-label">adherence this week</div></div>
-    <div class="card"><div class="stat">${d.assignments.filter((a) => a.active).length}</div><div class="stat-label">active exercises</div></div>
+  <div class="kpis">
+    ${kpi("Sessions", prog.total_sessions, { ic: "activity", foot: d.sessions[0] ? `last ${fmtDate(d.sessions[0].started)}` : "none yet" })}
+    ${kpi("Adherence this week", last == null ? "–" : `${last}<small>%</small>`, { ic: "calendar", foot: "of planned sessions" })}
+    ${kpi("Recent score", avg == null ? "–" : avg, { ic: "target", foot: avg == null ? "" : `${bandText[scoreBand(avg)]} · last ${recent.length} sessions` })}
+    ${kpi("Active exercises", d.assignments.filter((a) => a.active).length, { ic: "layers", foot: `${(d.baselines || []).length} personal baseline${(d.baselines || []).length === 1 ? "" : "s"}` })}
   </div>
-  <div class="card" style="margin-top:1rem"><h2 style="margin-top:0">Session score over time</h2>
-    ${lineChart(prog.exercises.map((e, i) => ({ name: e.name, color: COLORS[i % COLORS.length], points: e.series.map((p) => ({ x: new Date(p.date), y: p.score })) })), { ylabel: "score" })}
-    <table style="margin-top:.8rem"><thead><tr><th>Exercise</th><th>Sessions</th><th>First 3</th><th>Last 3</th><th>Score trend</th><th>Range of motion</th></tr></thead><tbody>
-    ${prog.exercises.map((e) => `<tr><td>${esc(e.name)}</td><td>${e.sessions}</td><td>${scorePill(e.first_avg)}</td><td>${scorePill(e.last_avg)}</td>
-      <td>${trendText(e.score_trend, e.score_trend_per_week)}</td><td>${trendText(e.rom_trend, e.rom_trend_per_week)}</td></tr>`).join("") || '<tr><td colspan="6" class="muted">No sessions yet</td></tr>'}
-    </tbody></table></div>
-  <div class="card" style="margin-top:1rem"><h2 style="margin-top:0">Adherence (last 8 weeks)</h2>
-    ${wk.length ? barChart(wk.map((w) => ({ label: w.week_start.slice(5), value: w.adherence, color: w.adherence >= 80 ? "#0F766E" : w.adherence >= 50 ? "#D97706" : "#B91C1C" }))) : '<p class="muted">No exercises prescribed yet.</p>'}
-    <p class="small muted">Sessions done as a percentage of sessions prescribed per week.</p></div>`;
+  <section class="panel mt"><div class="panel-head"><h2>Session score over time</h2><span class="hint">0–100 per session</span></div><div class="panel-body">
+    ${lineChart(prog.exercises.map((e, i) => ({ name: e.name, color: COLORS[i % COLORS.length], points: e.series.map((p) => ({ x: new Date(p.date), y: p.score })) })), { ylabel: "score" })}</div></section>
+  <div class="grid g2 mt">
+    <section class="panel"><div class="panel-head"><h2>Progress by exercise</h2></div>
+      ${prog.exercises.length ? `<div class="table-wrap"><table><thead><tr><th>Exercise</th><th class="r">Sessions</th><th>First 3</th><th>Last 3</th><th>Trend</th><th>Range of motion</th></tr></thead><tbody>
+      ${prog.exercises.map((e) => `<tr><td><b>${esc(e.name)}</b></td><td class="r num">${e.sessions}</td><td>${scorePill(e.first_avg)}</td><td>${scorePill(e.last_avg)}</td>
+        <td>${trendText(e.score_trend, e.score_trend_per_week)}</td><td>${e.baseline && e.rom_last_avg != null ? `<span class="num">${Math.round(e.rom_last_avg)}°</span> <span class="xs muted">(${e.rom_vs_baseline >= 0 ? "+" : ""}${Math.round(e.rom_vs_baseline)}° vs baseline)</span>` : trendText(e.rom_trend, e.rom_trend_per_week)}</td></tr>`).join("")}
+      </tbody></table></div>` : empty("No sessions yet", "Progress appears after the first session.", { ic: "chart" })}</section>
+    <section class="panel"><div class="panel-head"><h2>Adherence</h2><span class="hint">last 8 weeks</span></div><div class="panel-body">
+      ${wk.length ? barChart(wk.map((w) => ({ label: w.week_start.slice(5), value: w.adherence, color: w.adherence >= 80 ? "#17b26a" : w.adherence >= 50 ? "#f79009" : "#f04438" })))
+        : empty("No program yet", "Prescribe an exercise to start tracking adherence.", { ic: "calendar" })}
+      <p class="xs muted">Sessions done as a percentage of the sessions prescribed per week.</p></div></section>
+  </div>`;
+}
+
+function baselineCard(d, prog) {
+  const bl = d.baselines || [];
+  const rom = Object.fromEntries(prog.exercises.map((e) => [e.exercise, e]));
+  return `<section class="panel"><div class="panel-head"><h2>Personal baselines</h2><span class="hint">Set from a supervised session · Sessions tab</span></div>
+    ${bl.length ? `<div class="table-wrap"><table><thead><tr><th>Exercise</th><th>Since</th><th class="r">Repetitions</th><th>Baseline range</th><th>Recent range</th><th></th></tr></thead><tbody>
+    ${bl.map((b) => { const e = rom[b.exercise] || {}; return `<tr><td><b>${esc(b.name)}</b>${b.side ? ` <span class="muted">(${sideText(b.side)})</span>` : ""}
+      ${b.personalises_form ? "" : '<div class="xs" style="color:var(--warn);margin-top:3px">Set before the form-check update - set it again from a recent session.</div>'}</td>
+      <td class="muted">${fmtDate(b.created)}</td><td class="r num">${b.reps}</td><td class="num">${b.count_rom == null ? "–" : Math.round(b.count_rom) + "°"}</td>
+      <td>${e.rom_last_avg == null ? "–" : `<span class="num">${Math.round(e.rom_last_avg)}°</span> <span class="xs ${e.rom_vs_baseline >= 0 ? "" : "muted"}" style="${e.rom_vs_baseline >= 0 ? "color:var(--good)" : ""}">(${e.rom_vs_baseline >= 0 ? "+" : ""}${Math.round(e.rom_vs_baseline)}°)</span>`}</td>
+      <td class="r"><div class="row" style="justify-content:flex-end">${b.session_id ? `<a class="btn small secondary" href="#/session/${b.session_id}">Source session</a>` : ""}<button class="btn small danger-outline" data-blclear="${esc(b.exercise)}">Clear</button></div></td></tr>`; }).join("")}
+    </tbody></table></div>` : empty("No personal baseline", "Open a supervised session and approve its repetitions to judge this patient against their own movement.", { ic: "target" })}
+    <div class="panel-foot xs muted">With a baseline, an accepted smaller range of motion is no longer reported as a mistake; posture errors still are.</div></section>`;
 }
 
 const trendText = (label, v) => {
   const c = label === "improving" ? "good" : label === "getting worse" ? "bad" : "";
-  return `<span class="pill ${c}">${esc(label)}</span>${v != null ? ` <span class="small muted">${v > 0 ? "+" : ""}${v}/week</span>` : ""}`;
+  const ic = label === "improving" ? icon("trend-up", "sm") : label === "getting worse" ? icon("trend-down", "sm") : "";
+  return `<span class="badge ${c}">${ic}${esc(label)}</span>${v != null ? ` <span class="xs muted num">${v > 0 ? "+" : ""}${v}/wk</span>` : ""}`;
 };
 
-function renderAssignments(el, pid, asg, exs) {
-  el.innerHTML = `
-  <div class="card"><h2 style="margin-top:0">Prescribed exercises</h2>
-    <table><thead><tr><th>Exercise</th><th>Side</th><th>Sets × reps</th><th>Per week</th><th>Notes</th><th>Status</th><th></th></tr></thead><tbody>
-    ${asg.map((a) => `<tr><td>${esc(a.name)}</td><td>${sideText(a.side) || "–"}</td><td>${a.sets} × ${a.reps}</td><td>${a.per_week}</td><td class="small">${esc(a.notes)}</td>
-      <td>${a.active ? '<span class="pill good">active</span>' : '<span class="pill">stopped</span>'}</td>
-      <td><button class="btn small secondary" data-tog="${a.id}" data-act="${a.active}">${a.active ? "Stop" : "Restart"}</button></td></tr>`).join("") || '<tr><td colspan="7" class="muted">Nothing prescribed yet</td></tr>'}
-    </tbody></table></div>
-  <div class="card" style="margin-top:1rem"><h2 style="margin-top:0">Prescribe an exercise</h2>
-    <form id="af" class="grid g3">
-      <div><label>Exercise</label><select name="exercise" id="exsel">${exs.map((e) => `<option value="${e.key}">${esc(e.name)}</option>`).join("")}</select></div>
-      <div id="sidebox"><label>Side</label><select name="side"><option value="r">Right</option><option value="l">Left</option></select></div>
-      <div><label>Sets</label><input name="sets" type="number" min="1" max="10" value="2"></div>
-      <div><label>Repetitions per set</label><input name="reps" type="number" min="1" max="50" value="10"></div>
-      <div><label>Sessions per week</label><input name="per_week" type="number" min="1" max="14" value="5"></div>
-      <div style="grid-column:1/-1"><label>Notes for the patient</label><textarea name="notes" rows="2" placeholder="e.g. stop if you feel sharp pain"></textarea></div>
-      <div><button class="btn">Add exercise</button></div>
-    </form>
-    <div id="exprev" class="row" style="margin-top:1rem;align-items:flex-start"></div></div>`;
-  const exsel = $("#exsel", el);
-  const upd = () => {
-    const e = exs.find((x) => x.key === exsel.value);
-    $("#sidebox", el).classList.toggle("hide", !e.sided);
-    $("#exprev", el).innerHTML = `${e.demo ? `<video src="${e.demo}" autoplay muted loop playsinline style="width:240px;border-radius:10px;background:#000"></video>` : ""}<div style="max-width:420px"><b>${esc(e.name)}</b><p class="small">${esc(e.instructions)}</p><p class="small muted">Camera: ${esc(e.view)}</p></div>`;
-  };
-  exsel.onchange = upd; upd();
-  $("#af", el).onsubmit = async (ev) => {
-    ev.preventDefault();
-    const fd = Object.fromEntries(new FormData(ev.target));
-    ["sets", "reps", "per_week"].forEach((k) => (fd[k] = +fd[k]));
-    try { await api(`/api/patients/${pid}/assignments`, { method: "POST", body: fd }); toast("Exercise prescribed"); patientView(pid).then(() => app.querySelector('[data-t="ex"]').click()); }
-    catch (e) { toast(e.message); }
-  };
+function renderAssignments(el, pid, asg) {
+  el.innerHTML = `<section class="panel"><div class="panel-head"><h2>Exercise program</h2><button class="btn small" id="prescribe2">${icon("plus", "sm")}Prescribe exercise</button></div>
+    ${asg.length ? `<div class="table-wrap"><table><thead><tr><th>Exercise</th><th>Side</th><th>Dose</th><th>Per week</th><th>Notes</th><th>Status</th><th></th></tr></thead><tbody>
+    ${asg.map((a) => `<tr><td><b>${esc(a.name)}</b>${a.custom ? ' <span class="badge accent">custom</span>' : ""}</td><td>${sideText(a.side) || '<span class="subtle">both</span>'}</td>
+      <td class="num">${a.sets} × ${a.reps}</td><td class="num">${a.per_week}×</td><td class="small muted" style="max-width:260px">${esc(a.notes) || "–"}</td>
+      <td>${a.active ? '<span class="badge good"><span class="dot good"></span>Active</span>' : '<span class="badge">Stopped</span>'}</td>
+      <td class="r"><button class="btn small secondary" data-tog="${a.id}" data-act="${a.active}">${a.active ? "Stop" : "Restart"}</button></td></tr>`).join("")}
+    </tbody></table></div>` : empty("Nothing prescribed yet", "Build this patient's program from the exercise library or your own recorded exercises.", { ic: "layers", action: '<button class="btn" id="prescribe3">Prescribe exercise</button>' })}</section>`;
+  ["#prescribe2", "#prescribe3"].forEach((id) => { const b = $(id, el); if (b) b.onclick = () => $("#prescribe").click(); });
   el.querySelectorAll("[data-tog]").forEach((b) => (b.onclick = async () => {
     await api(`/api/assignments/${b.dataset.tog}`, { method: "PATCH", body: { active: b.dataset.act !== "true" } });
-    patientView(pid).then(() => app.querySelector('[data-t="ex"]').click());
+    patientView(pid, "ex");
   }));
 }
 
-function renderSessions(el, ss, pid) {
-  el.innerHTML = `<div class="card"><h2 style="margin-top:0">Sessions</h2>
-    <table><thead><tr><th>Date</th><th>Exercise</th><th>Reps</th><th>Score</th><th>Consistency</th><th>Weakest</th><th>Camera</th></tr></thead><tbody>
-    ${ss.map((x) => `<tr class="click" data-id="${x.id}"><td>${fmtDate(x.started)}</td><td>${esc(x.name)}${x.side ? ` (${sideText(x.side)})` : ""}</td><td>${x.reps}/${x.target_reps}</td><td>${scorePill(x.mean_score)}</td>
-      <td>${x.consistency == null ? "–" : Math.round(x.consistency)}</td><td>${esc(FACTOR[x.weakest] || "–")}</td><td class="small">${esc(x.camera_view || "–")}${x.source === "video" ? " · video" : ""}</td></tr>`).join("") || '<tr><td colspan="7" class="muted">No sessions yet</td></tr>'}
-    </tbody></table></div>`;
+function prescribeDrawer(pid, exs) {
+  const opts = exs.filter((e) => !e.custom || e.status === "published");
+  const dr = drawer("Prescribe an exercise", `<form id="af">
+      <label>Exercise</label><select name="exercise" id="exsel">
+        <optgroup label="Built-in">${opts.filter((e) => !e.custom).map((e) => `<option value="${e.key}">${esc(e.name)}</option>`).join("")}</optgroup>
+        ${opts.some((e) => e.custom) ? `<optgroup label="Your exercises">${opts.filter((e) => e.custom).map((e) => `<option value="${e.key}">${esc(e.name)}</option>`).join("")}</optgroup>` : ""}</select>
+      <div id="exprev" class="mt"></div>
+      <div id="sidebox"><label>Side</label><div class="seg" id="sideseg"><button type="button" data-s="r" class="on">Right</button><button type="button" data-s="l">Left</button></div><input type="hidden" name="side" value="r"></div>
+      <div class="form-grid"><div><label>Sets</label><input name="sets" type="number" min="1" max="10" value="2"></div><div><label>Repetitions per set</label><input name="reps" type="number" min="1" max="50" value="10"></div>
+        <div><label>Sessions per week</label><input name="per_week" type="number" min="1" max="14" value="5"></div></div>
+      <label>Notes for the patient</label><textarea name="notes" rows="3" placeholder="e.g. Stop if you feel sharp pain."></textarea>
+    </form>`, `<button class="btn secondary" data-close>Cancel</button><button class="btn" id="save">${icon("check", "sm")}Add to program</button>`);
+  const el = dr.el, exsel = $("#exsel", el);
+  const upd = () => {
+    const e = exs.find((x) => x.key === exsel.value);
+    $("#sidebox", el).classList.toggle("hide", !e.sided);
+    $("#exprev", el).innerHTML = `<div class="ex-card"><div class="ex-media" id="pm">${e.demo ? `<video src="${e.demo}" autoplay muted loop playsinline></video>` : ""}</div>
+      <div class="ex-body"><div class="row spread"><h3>${esc(e.name)}</h3>${e.custom ? '<span class="badge accent">your exercise</span>' : '<span class="badge">built-in</span>'}</div><p>${esc(e.instructions)}</p>
+      <div class="ex-meta"><span class="badge">${icon("camera", "sm")}${esc(e.view)}</span>${e.sided ? '<span class="badge">one side</span>' : ""}</div></div></div>`;
+    if (e.custom) figure($("#pm", el), e.demo_figure, { height: 220 });
+  };
+  exsel.onchange = upd; upd();
+  el.querySelectorAll("[data-s]").forEach((b) => (b.onclick = () => { el.querySelectorAll("[data-s]").forEach((x) => x.classList.toggle("on", x === b)); el.querySelector('[name="side"]').value = b.dataset.s; }));
+  $("#save", el).onclick = async () => {
+    const fd = Object.fromEntries(new FormData($("#af", el)));
+    ["sets", "reps", "per_week"].forEach((k) => (fd[k] = +fd[k]));
+    try { await api(`/api/patients/${pid}/assignments`, { method: "POST", body: fd }); dr.close(); toast("Exercise added to the program"); patientView(pid, "ex"); }
+    catch (e) { toast(e.message, 4000); }
+  };
+}
+
+function renderSessions(el, ss) {
+  el.innerHTML = `<section class="panel"><div class="panel-head"><h2>Sessions</h2><span class="hint">${ss.length} recorded</span></div>
+    ${ss.length ? `<div class="table-wrap"><table><thead><tr><th>Date</th><th>Exercise</th><th class="r">Repetitions</th><th>Score</th><th class="r">Consistency</th><th>Weakest</th><th>Camera</th></tr></thead><tbody>
+    ${ss.map((x) => `<tr class="click" data-id="${x.id}"><td>${fmtDate(x.started)}</td><td><b>${esc(x.name)}</b>${x.side ? ` <span class="muted">(${sideText(x.side)})</span>` : ""}</td><td class="r num">${x.reps} / ${x.target_reps}</td><td>${scorePill(x.mean_score)}</td>
+      <td class="r num">${x.consistency == null ? "–" : Math.round(x.consistency)}</td><td>${esc(FACTOR[x.weakest] || "–")}</td><td class="muted">${esc(x.camera_view || "–")}${x.source === "video" ? " · video" : ""}</td></tr>`).join("")}
+    </tbody></table></div>` : empty("No sessions yet", "The patient's sessions appear here.", { ic: "activity" })}</section>`;
   el.querySelectorAll("tr[data-id]").forEach((tr) => (tr.onclick = () => (location.hash = "#/session/" + tr.dataset.id)));
 }
 
+// ------------------------------------------------------------------ session
 async function sessionView(sid) {
   const x = await api(`/api/sessions/${sid}`);
   const d = x.data || {};
@@ -233,75 +364,295 @@ async function sessionView(sid) {
   const isDoc = state.user.role === "doctor";
   const f = d.summary?.factors || {};
   const traceKeys = Object.keys(d.trace || {});
+  const crumbs = isDoc ? [["Patients", "#/patients"], ["Patient", `#/patient/${x.patient_id}`], ["Session"]] : [["My progress", "#/progress"], ["Session"]];
   app.innerHTML = `
-  <div class="row spread"><div><h1>${esc(x.name)}${x.side ? ` <span class="muted">(${sideText(x.side)})</span>` : ""}</h1><div class="muted small">${fmtDate(x.started)} · ${d.duration_s ? Math.round(d.duration_s) + " s" : ""} · camera ${esc(x.camera_view || "–")}${x.source === "video" ? " · from video" : ""}</div></div>
-    <button class="btn secondary" onclick="history.back()">Back</button></div>
-  <div class="grid g3">
-    <div class="card"><div class="stat">${x.reps}<span class="muted" style="font-size:1rem"> / ${x.target_reps}</span></div><div class="stat-label">repetitions</div></div>
-    <div class="card"><div class="stat" style="color:${scoreColor(x.mean_score ?? 0)}">${x.mean_score == null ? "–" : Math.round(x.mean_score)}</div><div class="stat-label">average score</div></div>
-    <div class="card"><div class="stat">${x.consistency == null ? "–" : Math.round(x.consistency)}</div><div class="stat-label">consistency</div></div>
+  ${pageHead({ crumbs, title: `${esc(x.name)}${x.side ? ` <span class="muted" style="font-weight:500">(${sideText(x.side)})</span>` : ""}`,
+    sub: `${fmtDate(x.started)} · ${d.duration_s ? Math.round(d.duration_s) + " s" : ""} · camera ${esc(x.camera_view || "–")}${x.source === "video" ? " · from a video" : ""}`,
+    actions: `<button class="btn secondary" onclick="history.back()">${icon("chevron-left", "sm")}Back</button>` })}
+  <div class="kpis">
+    ${kpi("Repetitions", `${x.reps}<small> / ${x.target_reps}</small>`, { ic: "activity", foot: x.reps >= x.target_reps ? "target reached" : `${x.target_reps - x.reps} short of the target` })}
+    ${kpi("Average score", `<span style="color:${scoreColor(x.mean_score ?? 0)}">${x.mean_score == null ? "–" : Math.round(x.mean_score)}</span>`, { ic: "target", foot: bandText[scoreBand(x.mean_score)] })}
+    ${kpi("Consistency", x.consistency == null ? "–" : Math.round(x.consistency), { ic: "sliders", foot: "how alike the repetitions were" })}
+    ${kpi("Weakest factor", esc(FACTOR[x.weakest] || "–"), { ic: "flag", foot: "focus for next time" })}
   </div>
-  <div class="grid g2" style="margin-top:1rem">
-    <div class="card"><h2 style="margin-top:0">Score per repetition</h2>${barChart(reps.map((r) => ({ label: String(r.n), value: r.score, color: scoreColor(r.score) })))}</div>
-    <div class="card"><h2 style="margin-top:0">Score breakdown</h2><table>${Object.entries(f).filter(([, v]) => v != null).map(([k, v]) => `<tr><td>${FACTOR[k] || k}</td><td style="width:55%"><div class="progress"><span style="width:${v}%;background:${scoreColor(v)}"></span></div></td><td>${Math.round(v)}</td></tr>`).join("")}</table>
-      <p class="small muted">Movement path, shape and stability make up the score. Range of motion, tempo and symmetry are shown for information.</p></div>
+  <div class="grid g2 mt">
+    <section class="panel"><div class="panel-head"><h2>Score per repetition</h2></div><div class="panel-body">${barChart(reps.map((r) => ({ label: String(r.n), value: r.score, color: scoreColor(r.score) })))}</div></section>
+    <section class="panel"><div class="panel-head"><h2>Score breakdown</h2></div><div class="panel-body">
+      <table>${Object.entries(f).filter(([, v]) => v != null).map(([k, v]) => `<tr><td style="padding-left:0">${FACTOR[k] || k}</td><td style="width:50%"><div class="progress"><span style="width:${v}%;background:${scoreColor(v)}"></span></div></td><td class="r num" style="padding-right:0">${Math.round(v)}</td></tr>`).join("")}</table>
+      <p class="xs muted mt-s">The score is the form check; the other rows are shown for information.</p></div></section>
   </div>
-  ${traceKeys.length ? `<div class="card" style="margin-top:1rem"><h2 style="margin-top:0">Joint angles during the session</h2>
-    ${lineChart(traceKeys.map((k, i) => ({ name: k.replace(/_/g, " "), color: COLORS[i % COLORS.length], points: d.trace[k].map((v, j) => ({ x: j / d.trace_rate, y: v })) })), { ymin: 0, ymax: 180, ylabel: "degrees", dates: false, height: 240 })}
-    <p class="small muted">Time in seconds.</p></div>` : ""}
-  <div class="card" style="margin-top:1rem"><h2 style="margin-top:0">Repetitions and feedback</h2>
-    <table><thead><tr><th>#</th><th>Score</th><th>Duration</th><th>Range of motion</th><th>Feedback given</th></tr></thead><tbody>
-    ${reps.map((r) => `<tr><td>${r.n}</td><td>${scorePill(r.score)}</td><td>${r.duration.toFixed(1)} s</td>
-      <td class="small">${Object.entries(r.rom || {}).filter(([k]) => (r.ref_rom || {})[k] > 15).map(([k, v]) => `${k.replace(/_/g, " ")} ${Math.round(v)}° <span class="muted">(ref ${Math.round(r.ref_rom[k])}°)</span>`).join("<br>")}</td>
-      <td class="small">${r.feedback.map((m) => esc(m.text)).join("<br>")}</td></tr>`).join("")}
-    </tbody></table></div>
-  ${isDoc ? `<div class="card" style="margin-top:1rem"><h2 style="margin-top:0">Personal baseline</h2>
-    <p class="small">If you supervised this session and the patient's form was good, use it as their personal reference for this exercise. Later sessions are then compared with this patient's own movement as well as the general references, and the repetition counter adapts to their range of motion.</p>
-    <button class="btn secondary" id="bl">Use this session as baseline</button></div>` : ""}`;
-  if (isDoc) $("#bl").onclick = async () => {
-    try { const r = await api(`/api/patients/${x.patient_id}/baseline/${sid}`, { method: "POST" }); toast(`Baseline saved (${r.reps} repetitions)`); }
-    catch (e) { toast(e.message, 4000); }
-  };
+  ${traceKeys.length ? `<section class="panel mt"><div class="panel-head"><h2>Joint angles during the session</h2><span class="hint">degrees over seconds</span></div><div class="panel-body">
+    ${lineChart(traceKeys.map((k, i) => ({ name: k.replace(/_/g, " "), color: COLORS[i % COLORS.length], points: d.trace[k].map((v, j) => ({ x: j / d.trace_rate, y: v })) })), { ymin: 0, ymax: 180, ylabel: "degrees", dates: false, height: 240 })}</div></section>` : ""}
+  <section class="panel mt"><div class="panel-head"><h2>Repetitions and feedback</h2>${isDoc && x.custom ? '<span class="hint">Your judgements train this exercise\'s form check</span>' : ""}</div>
+    <div class="table-wrap"><table><thead><tr><th>#</th><th>Score</th><th class="r">Duration</th><th>Range of motion</th><th>Feedback given</th>${isDoc && x.custom ? "<th>Your judgement</th>" : ""}</tr></thead><tbody>
+    ${reps.map((r) => `<tr><td class="num muted">${r.n}</td><td>${scorePill(r.score)}</td><td class="r num">${r.duration.toFixed(1)} s</td>
+      <td class="small">${Object.entries(r.rom || {}).filter(([k]) => (r.ref_rom || {})[k] > 15).map(([k, v]) => `${k.replace(/_/g, " ")} <span class="num">${Math.round(v)}°</span> <span class="subtle">(${x.custom ? "demo" : "ref"} ${Math.round(r.ref_rom[k])}°)</span>`).join("<br>")}</td>
+      <td class="small" style="max-width:360px">${r.feedback.map((m) => esc(m.text)).join("<br>")}</td>${isDoc && x.custom ? `<td><div class="seg">${[[1, "Correct"], [0, "Incorrect"]].map(([v, t]) => `<button class="${(x.labels || {})[r.n] === v ? "on" : ""}" data-lab="${r.n}" data-v="${v}">${t}</button>`).join("")}</div></td>` : ""}</tr>`).join("")}
+    </tbody></table></div></section>
+  ${isDoc && reps.length ? `<section class="panel mt" id="blbox"><div class="panel-head"><h2>Use as personal baseline</h2><span class="hint">replaces an earlier baseline for this exercise</span></div><div class="panel-body">
+    <p class="small" style="margin-top:0">If you supervised this session and the movement is what you want from this patient, approve its repetitions. Later sessions of ${esc(x.name.toLowerCase())}${x.side ? ` (${sideText(x.side)})` : ""} are then judged against the patient's own movement: a smaller range you accept is no longer reported as a mistake, posture errors still are, and the counter adapts to their range.</p>
+    <div class="row mt" id="blreps" style="gap:.5rem 1.1rem">${reps.map((r) => `<label class="check"><input type="checkbox" value="${r.n}" checked> #${r.n} ${scorePill(r.score)}</label>`).join("")}</div></div>
+    <div class="panel-foot row spread"><span class="small muted" id="blnote"></span><button class="btn" id="bl">${icon("check", "sm")}Use ticked repetitions as baseline</button></div></section>` : ""}`;
+  app.querySelectorAll("[data-lab]").forEach((b) => (b.onclick = async () => {
+    const cur = (x.labels || {})[b.dataset.lab];
+    const v = cur === +b.dataset.v ? null : +b.dataset.v;           // clicking the active one clears it
+    const r = await api(`/api/sessions/${sid}/labels`, { method: "PUT", body: { labels: { [b.dataset.lab]: v } } });
+    x.labels = r.labels;
+    app.querySelectorAll(`[data-lab="${b.dataset.lab}"]`).forEach((o) => o.classList.toggle("on", r.labels[o.dataset.lab] === +o.dataset.v));
+  }));
+  if (isDoc && reps.length) {
+    const boxes = [...app.querySelectorAll("#blreps input")];
+    const note = () => { const n = boxes.filter((b) => b.checked).length; $("#blnote").textContent = `${n} of ${boxes.length} repetitions approved${n < 5 ? " - at least 5 needed" : ""}`; $("#bl").disabled = n < 5; };
+    boxes.forEach((b) => (b.onchange = note));
+    api(`/api/patients/${x.patient_id}/baseline/${sid}/suggest`).then((r) => {   // untick outliers by default
+      const keep = new Set(r.reps);
+      boxes.forEach((b) => (b.checked = keep.has(+b.value)));
+      note();
+    }).catch(note);
+    $("#bl").onclick = async () => {
+      const chosen = boxes.filter((b) => b.checked).map((b) => +b.value);
+      try { const r = await api(`/api/patients/${x.patient_id}/baseline/${sid}`, { method: "POST", body: { reps: chosen } }); toast(`Baseline saved (${r.reps} repetitions)`); }
+      catch (e) { toast(e.message, 4000); }
+    };
+  }
 }
 
+// ------------------------------------------------------------------ exercise library
 async function libraryView() {
   const exs = (state.exercises = await api("/api/exercises"));
-  app.innerHTML = `<h1>Exercise library</h1><p class="muted">Each exercise comes with a demonstration, instructions and reference repetitions recorded from correct performances (REHAB24-6). Use “Try it” to see live analysis yourself.</p>
-  <div class="grid g3">${exs.map((e) => `<div class="card ex-card">${e.demo ? `<video src="${e.demo}" autoplay muted loop playsinline></video>` : ""}
-    <h3>${esc(e.name)}</h3><p class="small">${esc(e.instructions)}</p><p class="small muted">Camera: ${esc(e.view)}${e.sided ? " · left or right side" : ""}</p>
-    <a class="btn secondary small" href="#/try/${e.key}">Try it</a></div>`).join("")}</div>`;
+  const isDoc = state.user.role === "doctor";
+  const mine = isDoc ? await api("/api/custom_exercises") : [];
+  const items = [
+    ...mine.map((c) => ({ kind: c.mine ? "mine" : "shared", key: c.key, name: c.name, text: c.instructions, c })),
+    ...exs.filter((e) => !e.custom).map((e) => ({ kind: "builtin", key: e.key, name: e.name, text: e.instructions, e })),
+  ];
+  let filter = "all", q = "";
+  const n = (k) => items.filter((i) => i.kind === k).length;
+  app.innerHTML = `
+  ${pageHead({ title: "Exercise library", sub: "Built-in exercises with reference recordings, and exercises you recorded yourself.",
+    actions: isDoc ? `<a class="btn" href="#/custom/new">${icon("record")}Create an exercise</a>` : "" })}
+  <div class="row spread" style="margin-bottom:16px">
+    <div class="tabs" style="margin:0;border:0">${[["all", "All", items.length], ["builtin", "Built-in", n("builtin")], ...(isDoc ? [["mine", "My exercises", n("mine")], ["shared", "Shared with me", n("shared")]] : [])]
+      .map(([k, t, c]) => `<button data-f="${k}" class="${k === "all" ? "active" : ""}">${t} <span class="count">${c}</span></button>`).join("")}</div>
+    <div class="search" style="width:min(280px,100%)">${icon("search")}<input id="q" placeholder="Search exercises" aria-label="Search exercises"></div></div>
+  <div id="lib"></div>`;
+  const card = (it) => {
+    if (it.kind === "builtin") {
+      const e = it.e;
+      return `<article class="ex-card"><div class="ex-media">${e.demo ? `<video src="${e.demo}" autoplay muted loop playsinline></video>` : ""}<span class="tag badge">Built-in</span></div>
+        <div class="ex-body"><h3>${esc(e.name)}</h3><p>${esc(e.instructions)}</p>
+        <div class="ex-meta"><span class="badge">${icon("camera", "sm")}${esc(e.view)}</span>${e.sided ? '<span class="badge">left or right</span>' : ""}</div>
+        <div class="ex-actions"><a class="btn secondary small" href="#/try/${e.key}">${icon("play", "sm")}Try it</a></div></div></article>`;
+    }
+    const c = it.c;
+    return `<article class="ex-card"><div class="ex-media" ${c.built ? `data-fig="/api/custom_exercises/${c.id}/demo"` : ""}>${c.built ? "" : `<div class="small center" style="color:#aeb8c8">${icon("record", "lg")}<div>Not recorded yet</div></div>`}<span class="tag badge ${STATUS[c.status][1]}">${STATUS[c.status][0]}</span></div>
+      <div class="ex-body"><h3>${esc(c.name)}</h3><p>${esc(c.instructions || "No instructions yet.")}</p>
+      <div class="ex-meta"><span class="badge">${esc(REGION_TEXT[c.region])}</span>${c.sided ? '<span class="badge">one side</span>' : ""}${c.assignments ? `<span class="badge accent">prescribed ${c.assignments}×</span>` : ""}${c.mine ? "" : '<span class="badge info">shared</span>'}</div>
+      <div class="ex-actions">${c.mine ? `<a class="btn small" href="#/custom/${c.id}">${icon("edit", "sm")}Open</a>` : ""}${c.built && c.status !== "archived" ? `<a class="btn secondary small" href="#/try/${c.key}">${icon("play", "sm")}Try it</a>` : ""}</div></div></article>`;
+  };
+  const draw = () => {
+    const rows = items.filter((i) => (filter === "all" || i.kind === filter) && (!q || `${i.name} ${i.text}`.toLowerCase().includes(q)));
+    $("#lib").innerHTML = rows.length ? `<div class="ex-grid">${rows.map(card).join("")}</div>`
+      : (filter === "mine" && !q ? `<section class="panel">${empty("You have not recorded an exercise yet", "Perform an exercise in front of the webcam; your repetitions become the reference that counts and checks your patients.", { ic: "record", action: '<a class="btn" href="#/custom/new">Create an exercise</a>' })}</section>`
+        : `<section class="panel">${empty("No exercises match", "Try another search or filter.", { ic: "search" })}</section>`);
+    app.querySelectorAll("[data-fig]").forEach((el) => figure(el, el.dataset.fig, { height: 220 }));
+  };
+  draw();
+  $("#q").oninput = (e) => { q = e.target.value.trim().toLowerCase(); draw(); };
+  app.querySelectorAll("[data-f]").forEach((b) => (b.onclick = () => { filter = b.dataset.f; app.querySelectorAll("[data-f]").forEach((x) => x.classList.toggle("active", x === b)); draw(); }));
 }
 
 async function tryView(key) {
-  const exs = state.exercises.length ? state.exercises : (state.exercises = await api("/api/exercises"));
-  const sided = exs.find((e) => e.key === key)?.sided;
-  await liveView(app, { exercise: key, side: sided ? "r" : null, target: 10 });
+  if (!state.exercises.length) state.exercises = await api("/api/exercises");
+  // no side for one-sided exercises: the server detects which side is moving (Milestone 7)
+  await liveView(app, { exercise: key, side: null, target: 10 });
+}
+
+// ------------------------------------------------------------------ doctor-created exercises (Milestone 8)
+function stepper(cur, done = []) {
+  const steps = [["Details", "name, body part"], ["Record", "your repetitions"], ["Review", "repetitions found"], ["Build & check", "self-check"], ["Publish", "prescribe it"]];
+  return `<ol class="stepper" style="list-style:none;padding:0">${steps.map(([t, s], i) => `<li class="step ${done.includes(i) ? "done" : ""} ${i === cur ? "current" : ""}"><span class="n">${done.includes(i) ? icon("check", "sm") : i + 1}</span><span><b>${t}</b><span>${s}</span></span></li>`).join("")}</ol>`;
+}
+
+async function customNewView() {
+  app.innerHTML = `
+  ${pageHead({ crumbs: [["Exercise library", "#/library"], ["New exercise"]], title: "Create an exercise", sub: "Describe it, then record yourself doing it. Your repetitions become the reference for your patients." })}
+  ${stepper(0)}
+  <form id="f" class="split">
+    <section class="panel"><div class="panel-head"><h2>Exercise details</h2></div><div class="panel-body">
+      <label style="margin-top:0">Name</label><input name="name" required minlength="2" maxlength="80" placeholder="e.g. Seated knee extension">
+      <label>Instructions for the patient</label><textarea name="instructions" rows="3" maxlength="2000" placeholder="What to do, and what to watch out for"></textarea>
+      <label>Which body part does it train?</label>
+      <div class="choice">${Object.entries(REGION_TEXT).map(([k, t], i) => `<label><input type="radio" name="region" value="${k}" ${i === 1 ? "checked" : ""}><span><b>${t}</b><span class="d">${REGION_HELP[k]}</span></span></label>`).join("")}</div>
+      <div class="help">Repetitions are counted from this body part, so arm movements during a leg exercise do not disturb the count.</div>
+      <label>One side at a time?</label>
+      <div class="choice"><label><input type="radio" name="sided" value="0" checked><span><b>No</b><span class="d">Both sides together, or the trunk</span></span></label>
+        <label><input type="radio" name="sided" value="1"><span><b>Yes</b><span class="d">Left or right - the other side is mirrored</span></span></label></div>
+      <div id="sidebox" class="hide"><label>Which side will you demonstrate with?</label><div class="seg" id="sideseg"><button type="button" data-s="r" class="on">Right</button><button type="button" data-s="l">Left</button></div><input type="hidden" name="side" value="r"></div>
+      <label>Camera position (for you and your patients)</label>
+      <div class="choice"><label><input type="radio" name="view" value="front" checked><span><b>Facing the camera</b><span class="d">Best for most exercises</span></span></label>
+        <label><input type="radio" name="view" value="45°"><span><b>At about 45°</b><span class="d">When the movement is forwards</span></span></label></div>
+      <div class="help">Side-on recordings measure joints less reliably from one camera.</div>
+      <div id="err" class="error hide mt"></div></div>
+      <div class="panel-foot row" style="justify-content:flex-end"><a class="btn secondary" href="#/library">Cancel</a><button class="btn">${icon("record", "sm")}Continue to recording</button></div></section>
+    <aside class="panel"><div class="panel-head"><h2>How it works</h2></div><div class="panel-body">
+      <ul class="checklist" style="margin:0">
+        <li>${icon("record")}<span><b>Record</b> about 8 slow, correct repetitions with your webcam - or use a video file.</span></li>
+        <li>${icon("eye")}<span><b>Review</b> the repetitions found and untick any slip.</span></li>
+        <li>${icon("check-circle")}<span><b>Build</b> - your own recording is replayed through the live system as a check.</span></li>
+        <li>${icon("users")}<span><b>Publish</b> and prescribe it like a built-in exercise.</span></li>
+      </ul>
+      <div class="divider"></div><p class="xs muted" style="margin:0">${icon("lock", "sm")} Only body landmarks are uploaded - never video.</p></div></aside>
+  </form>`;
+  const f = $("#f");
+  f.querySelectorAll('[name="sided"]').forEach((r) => (r.onchange = () => $("#sidebox").classList.toggle("hide", f.sided.value !== "1")));
+  f.querySelectorAll("[data-s]").forEach((b) => (b.onclick = () => { f.querySelectorAll("[data-s]").forEach((x) => x.classList.toggle("on", x === b)); f.side.value = b.dataset.s; }));
+  f.onsubmit = async (e) => {
+    e.preventDefault();
+    const d = Object.fromEntries(new FormData(f));
+    const body = { name: d.name, instructions: d.instructions, region: d.region, sided: d.sided === "1", side: d.sided === "1" ? d.side : null, view: d.view };
+    try { const cx = await api("/api/custom_exercises", { method: "POST", body }); location.hash = `#/custom/${cx.id}/record/correct`; }
+    catch (ex) { $("#err").textContent = ex.message; $("#err").classList.remove("hide"); }
+  };
+}
+
+async function customRecordView(cid, kind) {
+  const cx = await api(`/api/custom_exercises/${cid}`);
+  recordView(app, { cx, kind, stepper: kind === "correct" ? stepper(1, [0]) : "", onDone: (r) => { toast(r.analysis.ok ? "Recording analysed" : "Recording analysed - please check it"); location.hash = `#/custom/${cid}`; } });
+}
+
+function traceChart(an) {
+  // counting signal with the repetitions found (shaded) - lets the doctor see what was counted
+  const x = an.trace || [];
+  if (!x.length) return "";
+  const W = 720, H = 120, lo = Math.min(...x), hi = Math.max(...x), sy = (v) => 16 + (1 - (v - lo) / (hi - lo || 1)) * (H - 24), sx = (i) => (i / (x.length - 1)) * W;
+  const bands = an.reps.map((r) => `<rect x="${sx(r.start)}" y="0" width="${Math.max(2, sx(r.end) - sx(r.start))}" height="${H}" rx="3" fill="${r.outlier ? "#fef3f2" : "#eaf6f4"}"/><text x="${(sx(r.start) + sx(r.end)) / 2}" y="11" font-size="10.5" font-weight="600" text-anchor="middle" fill="${r.outlier ? "#b42318" : "#0d7a71"}">${r.i + 1}</text>`).join("");
+  return `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Movement over time with the repetitions found">${bands}<polyline fill="none" stroke="#101828" stroke-width="1.5" stroke-linejoin="round" points="${x.map((v, i) => `${sx(i)},${sy(v)}`).join(" ")}"/></svg>`;
+}
+
+function recordingCard(cx, r, idx) {
+  const an = r.analysis || { reps: [], gates: [] };
+  const inc = r.included || an.reps.filter((x) => !x.outlier).map((x) => x.i);
+  const title = r.kind === "mistake" ? `Typical mistake` : idx === 0 ? "Main recording" : "Additional camera view";
+  return `<section class="panel mt"><div class="panel-head"><div><h3 style="margin:0">${title}</h3>${r.kind === "mistake" ? `<div class="small muted">“${esc(r.text)}”</div>` : ""}</div>
+    <div class="row">${an.ok ? '<span class="badge good">' + icon("check", "sm") + "Usable</span>" : '<span class="badge warn">' + icon("alert", "sm") + "Check</span>"}<button class="btn small ghost" data-delrec="${r.id}" aria-label="Delete recording">${icon("trash", "sm")}</button></div></div>
+    <div class="panel-body">
+    <div class="row small" style="gap:1.2rem"><span><span class="muted">Found</span> <b class="num">${an.n_found}</b>${r.n_stated ? ` <span class="muted">of ${r.n_stated} stated</span>` : ""}</span><span><span class="muted">Length</span> <b class="num">${an.seconds || "?"} s</b></span>${an.main_text ? `<span><span class="muted">Counted on</span> <b>${esc(an.main_text.join(" + "))}</b></span>` : ""}</div>
+    ${an.gates.map((g) => `<div class="alert ${g.ok ? "info" : "warn"} mt-s">${icon(g.ok ? "info" : "alert", "sm")}<span>${esc(g.text)}</span></div>`).join("")}
+    <div class="mt">${traceChart(an)}</div>
+    <div class="row mt-s" style="gap:.4rem 1.1rem">${an.reps.map((x) => `<label class="check small" style="white-space:nowrap"><input type="checkbox" data-inc="${r.id}" value="${x.i}" ${inc.includes(x.i) ? "checked" : ""}> #${x.i + 1} <span class="muted num">${x.duration} s</span>${x.outlier ? ' <span class="badge bad">differs</span>' : ""}</label>`).join("")}</div>
+    <p class="xs muted" style="margin-bottom:0">Untick any repetition that should not be a reference (e.g. a slip). Changes apply when you rebuild.</p></div></section>`;
+}
+
+async function customView(cid) {
+  const cx = await api(`/api/custom_exercises/${cid}`);
+  const rep = cx.report, recs = cx.recordings || [];
+  const correct = recs.filter((r) => r.kind === "correct");
+  const L = cx.learning || {};
+  const done = [0, ...(correct.length ? [1, 2] : []), ...(rep?.count_ok ? [3] : []), ...(cx.status === "published" ? [4] : [])];
+  const cur = !correct.length ? 1 : !rep ? 3 : cx.status === "draft" ? 4 : -1;
+  const yes = (ok) => (ok ? `<span class="badge good">${icon("check", "sm")}ok</span>` : `<span class="badge warn">${icon("alert", "sm")}check</span>`);
+  app.innerHTML = `
+  ${pageHead({ crumbs: [["Exercise library", "#/library"], [cx.name]], title: `${esc(cx.name)} <span class="badge ${STATUS[cx.status][1]}" style="vertical-align:middle">${STATUS[cx.status][0]}</span>`,
+    sub: `${esc(REGION_TEXT[cx.region])} · ${cx.sided ? `one side (demonstrated with the ${cx.side === "l" ? "left" : "right"})` : "both sides"} · camera ${esc(cx.view)}${cx.assignments ? ` · prescribed ${cx.assignments}×` : ""}`,
+    actions: `${cx.built ? `<a class="btn secondary" href="#/try/${cx.key}">${icon("play", "sm")}Try it live</a>` : ""}
+      ${cx.status === "draft" ? `<button class="btn" id="pub" ${cx.built ? "" : "disabled"}>${icon("upload", "sm")}Publish</button>` : ""}
+      ${cx.status === "archived" ? `<button class="btn secondary" id="unarch">${icon("refresh", "sm")}Restore</button>` : ""}` })}
+  ${stepper(cur, done)}
+  <div class="split">
+    <div>
+      <section class="panel"><div class="panel-head"><h2>Recordings</h2><div class="row">
+        <a class="btn small ${correct.length ? "secondary" : ""}" href="#/custom/${cid}/record/correct">${icon("record", "sm")}${correct.length ? "Add a camera view" : "Record the exercise"}</a>
+        ${correct.length ? `<a class="btn small secondary" href="#/custom/${cid}/record/mistake">${icon("flag", "sm")}Record a typical mistake</a>` : ""}</div></div>
+        ${recs.length ? `<div class="panel-body small muted" style="padding-top:14px;padding-bottom:14px">A second recording from another angle makes the reference more robust. A recorded mistake lets the system tell the patient your correction in your words.</div>`
+          : empty("No recording yet", "Record yourself doing the exercise to build it.", { ic: "record", action: `<a class="btn" href="#/custom/${cid}/record/correct">Record the exercise</a>` })}</section>
+      ${recs.map((r) => recordingCard(cx, r, correct.indexOf(r))).join("")}
+    </div>
+    <aside class="stack">
+      <section class="panel"><div class="panel-head"><h2>Build &amp; check</h2><button class="btn small" id="build" ${correct.length ? "" : "disabled"}>${icon("refresh", "sm")}${cx.built ? "Rebuild" : "Build"}</button></div>
+        ${rep ? `<div class="list">
+          <div class="list-item"><div class="grow"><div class="title">Your recording counted</div><div class="meta">${rep.counted} of ${rep.stated} repetitions</div></div>${yes(rep.count_ok)}</div>
+          <div class="list-item"><div class="grow"><div class="title">Your repetitions scored as good</div><div class="meta">${rep.own_good} of ${rep.counted} · average ${rep.own_mean_score ?? "–"}</div></div>${yes(rep.own_good >= Math.ceil(rep.counted * 0.7))}</div>
+          ${(rep.mistakes || []).map((m) => `<div class="list-item"><div class="grow"><div class="title">Mistake recognised</div><div class="meta">“${esc(m.text)}” · ${m.flagged} of ${m.reps} flagged${m.with_text ? `, ${m.with_text} with your words` : ""}</div></div>${yes(m.flagged >= Math.ceil(m.reps * 0.6))}</div>`).join("")}
+          <div class="list-item"><dl class="kv small" style="margin:0"><dt>Main movement</dt><dd>${esc((rep.joints?.main || []).join(" + "))}</dd><dt>Moving joints</dt><dd>${esc((rep.joints?.moving || []).join(", "))}</dd><dt>Should stay still</dt><dd>${esc((rep.joints?.still || []).join(", "))}</dd><dt>References</dt><dd>${rep.n_reps} repetitions${rep.n_extra ? ` (${rep.n_extra} from extra views)` : ""}</dd>${rep.learned ? "<dt>Form check</dt><dd>trained on your judgements</dd>" : ""}</dl></div>
+        </div>` : `<div class="panel-body small muted">Builds the counter, the references and the form checks from your recordings, then replays your own recording through the live system as a check.</div>`}</section>
+      ${cx.built ? `<section class="panel"><div class="panel-head"><h2>Demonstration</h2><span class="hint">what patients see</span></div><div class="ex-media" id="fig" style="border-radius:0 0 12px 12px"></div></section>` : ""}
+      <section class="panel"><div class="panel-head"><h2>Settings</h2></div><div class="panel-body">
+        <label style="margin-top:0">Form-check strictness</label><div class="seg" id="strict">${["lenient", "normal", "strict"].map((k) => `<button data-v="${k}" class="${cx.strictness === k ? "on" : ""}">${k[0].toUpperCase() + k.slice(1)}</button>`).join("")}</div>
+        <label class="check mt"><input type="checkbox" id="shared" ${cx.shared ? "checked" : ""}> Share with the other doctors once published</label>
+        <div class="divider"></div>
+        <div class="row">${cx.status === "published" ? `<button class="btn small secondary" id="arch">${icon("archive", "sm")}Archive</button>` : ""}${!cx.assignments ? `<button class="btn small danger-outline" id="del">${icon("trash", "sm")}Delete</button>` : ""}</div></div></section>
+      <section class="panel"><div class="panel-head"><h2>Learning from your judgements</h2></div><div class="panel-body">
+        <p class="small" style="margin-top:0">Subtle mistakes need examples. Mark patients' repetitions correct or incorrect in their sessions; with ${L.needed?.reps ?? 40} judged (${L.needed?.incorrect ?? 10} incorrect, ${L.needed?.patients ?? 2} patients) the form check is trained on them.</p>
+        <div class="progress mt-s"><span style="width:${Math.min(100, Math.round(100 * (L.labelled || 0) / (L.needed?.reps || 40)))}%"></span></div>
+        <div class="row spread xs muted mt-s"><span>${L.labelled ?? 0} judged · ${L.incorrect ?? 0} incorrect · ${L.patients ?? 0} patients</span><span>${L.trained ? "trained" : "not trained yet"}</span></div>
+        <button class="btn small secondary mt" id="train" ${L.ready ? "" : "disabled"}>${icon("sparkle", "sm")}Train the form check</button></div></section>
+    </aside>
+  </div>`;
+  if (cx.built) figure($("#fig"), `/api/custom_exercises/${cid}/demo`, { height: 220 });
+  const reload = () => customView(cid);
+  const act = (id, fn) => { const el = $(id); if (el) el.onclick = async () => { el.disabled = true; try { await fn(); } catch (e) { toast(e.message, 5000); } el.disabled = false; }; };
+  act("#build", async () => { toast("Building and checking - this takes a few seconds…", 6000); await api(`/api/custom_exercises/${cid}/build`, { method: "POST" }); toast("Built and checked"); reload(); });
+  act("#pub", async () => { await api(`/api/custom_exercises/${cid}/publish`, { method: "POST" }); toast("Published - you can now prescribe it"); reload(); });
+  act("#arch", async () => { if (!confirm("Archive this exercise? Its prescriptions are stopped.")) return; await api(`/api/custom_exercises/${cid}/archive`, { method: "POST" }); reload(); });
+  act("#unarch", async () => { await api(`/api/custom_exercises/${cid}/unarchive`, { method: "POST" }); reload(); });
+  act("#del", async () => { if (!confirm("Delete this exercise and its recordings?")) return; await api(`/api/custom_exercises/${cid}`, { method: "DELETE" }); location.hash = "#/library"; });
+  act("#train", async () => { const r = await api(`/api/custom_exercises/${cid}/train`, { method: "POST" }); toast(`Trained on ${r.reps} judged repetitions`); reload(); });
+  app.querySelectorAll("#strict [data-v]").forEach((b) => (b.onclick = async () => {
+    try { await api(`/api/custom_exercises/${cid}`, { method: "PATCH", body: { strictness: b.dataset.v } }); toast("Strictness saved"); reload(); } catch (ex) { toast(ex.message); }
+  }));
+  $("#shared").onchange = async (e) => { await api(`/api/custom_exercises/${cid}`, { method: "PATCH", body: { shared: e.target.checked } }); toast("Saved"); };
+  app.querySelectorAll("[data-delrec]").forEach((b) => (b.onclick = async () => {
+    if (!confirm("Delete this recording?")) return;
+    try { await api(`/api/custom_exercises/${cid}/recordings/${b.dataset.delrec}`, { method: "DELETE" }); reload(); } catch (e) { toast(e.message, 5000); }
+  }));
+  app.querySelectorAll("[data-inc]").forEach((b) => (b.onchange = async () => {
+    const rid = b.dataset.inc;
+    const included = [...app.querySelectorAll(`[data-inc="${rid}"]`)].filter((x) => x.checked).map((x) => +x.value);
+    await api(`/api/custom_exercises/${cid}/recordings/${rid}`, { method: "PATCH", body: { included } });
+    toast("Saved - rebuild to apply");
+  }));
 }
 
 // ------------------------------------------------------------------ patient
 async function patientHome() {
   const [asg, ss] = await Promise.all([api("/api/my/assignments"), api("/api/my/sessions")]);
   state.exercises = await api("/api/exercises");
+  const u = state.user;
   const todayDone = asg.filter((a) => a.done_today > 0).length;
+  const planned = asg.reduce((s, a) => s + a.per_week, 0), doneWk = asg.reduce((s, a) => s + Math.min(a.done_this_week, a.per_week), 0);
+  const last = ss[0];
   app.innerHTML = `
-  <h1>Hello, ${esc(state.user.full_name.split(" ")[0])}</h1>
-  ${state.user.must_change_pw ? `<p class="warn">Please <a href="#/settings">choose your own password</a>.</p>` : ""}
-  <p class="muted">${asg.length ? `You have ${asg.length} exercise${asg.length > 1 ? "s" : ""}. Done today: ${todayDone} of ${asg.length}.` : "Your doctor has not prescribed any exercises yet."}</p>
-  <div class="grid g3">${asg.map((a) => {
-    const e = state.exercises.find((x) => x.key === a.exercise);
-    const pct = Math.min(100, Math.round((100 * a.done_this_week) / a.per_week));
-    return `<div class="card ex-card">${e?.demo ? `<video src="${e.demo}" autoplay muted loop playsinline></video>` : ""}
-      <div class="row spread"><h3>${esc(a.name)}${a.side ? ` (${sideText(a.side)})` : ""}</h3>${a.done_today ? '<span class="pill good">done today</span>' : ""}</div>
-      <div class="small">${a.sets} sets × ${a.reps} repetitions · ${a.per_week}× per week</div>
-      ${a.notes ? `<div class="small note">${esc(a.notes)}</div>` : ""}
-      <div class="small muted">This week: ${a.done_this_week} of ${a.per_week}</div><div class="progress"><span style="width:${pct}%"></span></div>
-      <a class="btn" href="#/do/${a.id}">Start exercise</a></div>`;
-  }).join("")}</div>
-  <h2>Recent sessions</h2>
-  <div class="card">${ss.length ? `<table><thead><tr><th>Date</th><th>Exercise</th><th>Reps</th><th>Score</th></tr></thead><tbody>
-    ${ss.slice(0, 10).map((x) => `<tr class="click" data-id="${x.id}"><td>${fmtDate(x.started)}</td><td>${esc(x.name)}</td><td>${x.reps}/${x.target_reps}</td><td>${scorePill(x.mean_score)}</td></tr>`).join("")}
-  </tbody></table>` : '<p class="muted">No sessions yet.</p>'}</div>`;
+  ${pageHead({ title: `${greet()}, ${esc(firstName(u.full_name))}`, sub: asg.length ? `${today()} · ${todayDone} of ${asg.length} exercise${asg.length > 1 ? "s" : ""} done today` : today() })}
+  ${u.must_change_pw ? `<div class="alert warn" style="margin-bottom:16px">${icon("key")}<div>You are using a temporary password. <a href="#/settings">Choose your own password</a>.</div></div>` : ""}
+  <div class="split">
+    <section class="panel"><div class="panel-head"><h2>Today's plan</h2><span class="hint">from your doctor</span></div>
+      ${asg.length ? `<div class="list">${asg.map((a) => {
+        const e = state.exercises.find((x) => x.key === a.exercise);
+        return `<div class="list-item plan-item" style="align-items:stretch;gap:16px;padding:16px 20px">
+          <div class="ex-media" style="width:150px;flex:none;border-radius:8px" ${e?.custom ? `data-fig="${esc(e.demo_figure)}" data-mirror="${e.sided && a.side && a.side !== e.side_rec ? 1 : 0}"` : ""}>${e?.demo ? `<video src="${e.demo}" autoplay muted loop playsinline></video>` : ""}</div>
+          <div class="grow" style="display:flex;flex-direction:column;gap:4px">
+            <div class="row spread"><span class="title" style="font-size:15px">${esc(a.name)}${a.side ? ` <span class="muted" style="font-weight:500">(${sideText(a.side)} side)</span>` : ""}</span>${a.done_today ? `<span class="badge good">${icon("check", "sm")}Done today</span>` : ""}</div>
+            <div class="meta">${a.sets} sets × ${a.reps} repetitions · ${a.per_week}× per week · this week ${a.done_this_week} of ${a.per_week}</div>
+            ${a.notes ? `<div class="small" style="color:var(--text-2)">${icon("info", "sm")} ${esc(a.notes)}</div>` : ""}
+            <div class="row mt-s"><a class="btn ${a.done_today ? "secondary" : ""}" href="#/do/${a.id}">${icon("play", "sm")}${a.done_today ? "Do it again" : "Start exercise"}</a></div>
+          </div></div>`;
+      }).join("")}</div>` : empty("No exercises yet", "Your doctor has not prescribed any exercises yet.", { ic: "layers" })}</section>
+    <aside class="stack">
+      <section class="panel"><div class="panel-head"><h2>This week</h2></div><div class="panel-body row" style="gap:20px;flex-wrap:nowrap">
+        ${ring(planned ? Math.round(100 * doneWk / planned) : 0, { label: `${doneWk}/${planned}`, sub: "sessions" })}
+        <div class="small muted">${planned ? (doneWk >= planned ? "You have done everything planned this week - well done." : `${planned - doneWk} more session${planned - doneWk > 1 ? "s" : ""} planned this week.`) : "Nothing planned yet."}</div></div></section>
+      <section class="panel"><div class="panel-head"><h2>Last session</h2>${last ? `<a class="btn ghost small" href="#/session/${last.id}">Details ${icon("chevron-right", "sm")}</a>` : ""}</div>
+        ${last ? `<div class="panel-body row" style="gap:16px"><div class="kpi-value" style="margin:0;color:${scoreColor(last.mean_score ?? 0)}">${last.mean_score == null ? "–" : Math.round(last.mean_score)}</div>
+          <div><b>${esc(last.name)}</b><div class="small muted">${fmtDate(last.started)} · ${last.reps} repetitions</div></div></div>` : `<div class="panel-body small muted">Your first session will show here.</div>`}</section>
+    </aside>
+  </div>
+  <section class="panel mt"><div class="panel-head"><h2>Recent sessions</h2><a class="btn ghost small" href="#/progress">My progress ${icon("chevron-right", "sm")}</a></div>
+    ${ss.length ? `<div class="table-wrap"><table><thead><tr><th>Date</th><th>Exercise</th><th class="r">Repetitions</th><th>Score</th></tr></thead><tbody>
+    ${ss.slice(0, 8).map((x) => `<tr class="click" data-id="${x.id}"><td>${fmtDate(x.started)}</td><td><b>${esc(x.name)}</b></td><td class="r num">${x.reps} / ${x.target_reps}</td><td>${scorePill(x.mean_score)}</td></tr>`).join("")}
+    </tbody></table></div>` : empty("No sessions yet", "Start one of today's exercises.", { ic: "activity" })}</section>`;
   app.querySelectorAll("tr[data-id]").forEach((tr) => (tr.onclick = () => (location.hash = "#/session/" + tr.dataset.id)));
+  app.querySelectorAll("[data-fig]").forEach((el) => figure(el, el.dataset.fig, { mirror: el.dataset.mirror === "1", height: 200 }));
 }
 
 async function doView(aid) {
@@ -313,23 +664,35 @@ async function doView(aid) {
 
 async function myProgressView() {
   const prog = await api(`/api/patients/${state.user.id}/progress`);
-  app.innerHTML = `<div class="row spread"><h1>My progress</h1><button class="btn secondary" id="pdf">Download report (PDF)</button></div>
-    <div class="card">${lineChart(prog.exercises.map((e, i) => ({ name: e.name, color: COLORS[i % COLORS.length], points: e.series.map((p) => ({ x: new Date(p.date), y: p.score })) })), { ylabel: "score" })}</div>
-    <div class="grid g3" style="margin-top:1rem">${prog.exercises.map((e) => `<div class="card"><h3>${esc(e.name)}</h3><div class="small">${e.sessions} sessions</div><div style="margin-top:.4rem">${trendText(e.score_trend, e.score_trend_per_week)}</div></div>`).join("")}</div>`;
+  const wk = prog.weeks.filter((w) => w.planned);
+  app.innerHTML = `
+  ${pageHead({ title: "My progress", sub: `${prog.total_sessions} session${prog.total_sessions === 1 ? "" : "s"} so far`, actions: `<button class="btn secondary" id="pdf">${icon("download", "sm")}Download report</button>` })}
+  <section class="panel"><div class="panel-head"><h2>Session score over time</h2><span class="hint">0–100</span></div><div class="panel-body">
+    ${lineChart(prog.exercises.map((e, i) => ({ name: e.name, color: COLORS[i % COLORS.length], points: e.series.map((p) => ({ x: new Date(p.date), y: p.score })) })), { ylabel: "score" })}</div></section>
+  <div class="kpis mt">${prog.exercises.map((e) => kpi(esc(e.name), e.last_avg == null ? "–" : Math.round(e.last_avg), { ic: "activity", foot: `${trendText(e.score_trend, null)} <span>${e.sessions} sessions</span>` })).join("")}</div>
+  ${wk.length ? `<section class="panel mt"><div class="panel-head"><h2>Sessions per week</h2><span class="hint">done of planned</span></div><div class="panel-body">
+    ${barChart(wk.map((w) => ({ label: w.week_start.slice(5), value: w.adherence, color: w.adherence >= 80 ? "#17b26a" : w.adherence >= 50 ? "#f79009" : "#f04438" })))}</div></section>` : ""}`;
   $("#pdf").onclick = async () => window.open(URL.createObjectURL(await api(`/api/patients/${state.user.id}/report.pdf`)), "_blank");
 }
 
 // ------------------------------------------------------------------ account
 async function settingsView() {
   const u = (state.user = await api("/api/me"));
-  app.innerHTML = `<h1>Account</h1><div class="grid g2">
-  <div class="card"><h2 style="margin-top:0">Password</h2>${u.must_change_pw ? '<p class="warn small">You are using a temporary password. Please choose your own.</p>' : ""}
-    <form id="pw"><label>Current password</label><input type="password" name="old_password" required autocomplete="current-password">
-    <label>New password (at least 8 characters)</label><input type="password" name="new_password" minlength="8" required autocomplete="new-password">
-    <button class="btn" style="margin-top:.8rem">Change password</button></form></div>
-  <div class="card"><h2 style="margin-top:0">Two-factor login</h2>
-    <p class="small">With two-factor login, signing in also needs a 6-digit code from an authenticator app (Google Authenticator, Microsoft Authenticator, …) on your phone.</p>
-    <div id="mfabox">${u.mfa_enabled ? `<p class="pill good">On</p><form id="mfaoff"><label>Code to turn it off</label><input name="code" inputmode="numeric" maxlength="6" required><button class="btn secondary" style="margin-top:.6rem">Turn off</button></form>` : `<p class="pill">Off</p><button class="btn" id="mfaon">Set up two-factor login</button>`}</div></div></div>`;
+  renderShell();
+  app.innerHTML = `
+  ${pageHead({ title: "Settings", sub: "Your sign-in and security." })}
+  <div class="grid g2">
+    <section class="panel"><div class="panel-head"><h2>Password</h2></div><form id="pw"><div class="panel-body">
+      ${u.must_change_pw ? `<div class="alert warn" style="margin-bottom:8px">${icon("key", "sm")}<span>You are using a temporary password. Please choose your own.</span></div>` : ""}
+      <label style="margin-top:0">Current password</label><input type="password" name="old_password" required autocomplete="current-password">
+      <label>New password</label><input type="password" name="new_password" minlength="8" required autocomplete="new-password"><div class="help">At least 8 characters.</div></div>
+      <div class="panel-foot row" style="justify-content:flex-end"><button class="btn">Change password</button></div></form></section>
+    <section class="panel"><div class="panel-head"><h2>Two-factor sign-in</h2>${u.mfa_enabled ? '<span class="badge good"><span class="dot good"></span>On</span>' : '<span class="badge warn">Off</span>'}</div><div class="panel-body">
+      <p class="small" style="margin-top:0">Signing in then also needs a 6-digit code from an authenticator app (Google Authenticator, Microsoft Authenticator, …) on your phone.</p>
+      <div id="mfabox">${u.mfa_enabled ? `<form id="mfaoff"><label>Code to turn it off</label><div class="row" style="flex-wrap:nowrap"><input name="code" inputmode="numeric" maxlength="6" required placeholder="6-digit code"><button class="btn secondary">Turn off</button></div></form>`
+        : `<button class="btn" id="mfaon">${icon("shield", "sm")}Set up two-factor sign-in</button>`}</div></div></section>
+    <section class="panel"><div class="panel-head"><h2>Profile</h2></div><div class="panel-body"><div class="row" style="gap:14px">${avatar(u.full_name, "lg")}<div><b>${esc(u.full_name)}</b><div class="small muted">@${esc(u.username)} · ${u.role === "doctor" ? "Doctor" : "Patient"}</div></div></div></div></section>
+  </div>`;
   $("#pw").onsubmit = async (e) => {
     e.preventDefault();
     try { await api("/api/me/password", { method: "POST", body: Object.fromEntries(new FormData(e.target)) }); toast("Password changed"); state.user.must_change_pw = false; location.hash = "#/"; }
@@ -337,18 +700,18 @@ async function settingsView() {
   };
   if ($("#mfaon")) $("#mfaon").onclick = async () => {
     const r = await api("/api/me/mfa/setup", { method: "POST" });
-    $("#mfabox").innerHTML = `<p class="small">1. Scan this code with your authenticator app (or enter the key <span class="code">${esc(r.secret)}</span>).</p>
-      <img src="data:image/png;base64,${r.qr_png_b64}" alt="QR code for the authenticator app" width="180" height="180">
-      <form id="mfaen"><label>2. Enter the 6-digit code it shows</label><input name="code" inputmode="numeric" maxlength="6" required><button class="btn" style="margin-top:.6rem">Turn on</button></form>`;
+    $("#mfabox").innerHTML = `<div class="row" style="align-items:flex-start;gap:16px;flex-wrap:nowrap"><img src="data:image/png;base64,${r.qr_png_b64}" alt="QR code for the authenticator app" width="150" height="150" style="border:1px solid var(--border);border-radius:8px">
+      <div><p class="small" style="margin-top:0"><b>1.</b> Scan the code with your authenticator app, or enter the key <span class="code">${esc(r.secret)}</span>.</p>
+      <form id="mfaen"><label><b>2.</b> Enter the 6-digit code it shows</label><div class="row" style="flex-wrap:nowrap"><input name="code" inputmode="numeric" maxlength="6" required><button class="btn">Turn on</button></div></form></div></div>`;
     $("#mfaen").onsubmit = async (e) => {
       e.preventDefault();
-      try { await api("/api/me/mfa/enable", { method: "POST", body: Object.fromEntries(new FormData(e.target)) }); toast("Two-factor login is on"); settingsView(); }
+      try { await api("/api/me/mfa/enable", { method: "POST", body: Object.fromEntries(new FormData(e.target)) }); toast("Two-factor sign-in is on"); settingsView(); }
       catch (ex) { toast(ex.message); }
     };
   };
   if ($("#mfaoff")) $("#mfaoff").onsubmit = async (e) => {
     e.preventDefault();
-    try { await api("/api/me/mfa/disable", { method: "POST", body: Object.fromEntries(new FormData(e.target)) }); toast("Two-factor login is off"); settingsView(); }
+    try { await api("/api/me/mfa/disable", { method: "POST", body: Object.fromEntries(new FormData(e.target)) }); toast("Two-factor sign-in is off"); settingsView(); }
     catch (ex) { toast(ex.message); }
   };
 }

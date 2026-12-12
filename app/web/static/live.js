@@ -1,9 +1,9 @@
 // Live exercise session: camera (or a video file) -> MediaPipe in the browser -> landmarks to the server over a
 // WebSocket -> repetition count, score and feedback back from the server.
-import { api, esc, scoreBg, scoreColor, sideText, state, toast, FACTOR } from "./ui.js";
-import { brightness, cameraView, detect, draw, framing, loadPose, PART_JOINTS } from "./pose.js";
+import { api, esc, icon, pageHead, scoreBg, scoreColor, scorePill, sideText, state, toast, FACTOR } from "./ui.js";
+import { brightness, cameraView, detect, draw, framing, loadPose, poseInfo, poseModel, PART_JOINTS } from "./pose.js";
 
-const VIEW_OK = { front: ["front", "45°"], "front or 45°": ["front", "45°"], "45° or side": ["45°", "side"], "side or 45°": ["side", "45°"] };
+const VIEW_OK = { "45°": ["45°", "front"], front: ["front", "45°"], "front or 45°": ["front", "45°"], "45° or side": ["45°", "side"], "side or 45°": ["side", "45°"] };
 
 export async function liveView(root, { assignment = null, exercise = null, side = null, target = 10, onDone = null }) {
   const exList = state.exercises.length ? state.exercises : (state.exercises = await api("/api/exercises"));
@@ -14,44 +14,49 @@ export async function liveView(root, { assignment = null, exercise = null, side 
   let samples = [];
   try { samples = await api("/api/samples"); } catch { /* optional */ }
 
+  const back = assignment ? "#/" : (state.user?.role === "doctor" ? (ex.custom ? `#/custom/${ex.id}` : "#/library") : "#/");
   root.innerHTML = `
-  <div class="row spread"><h1>${esc(ex.name)}${sd ? ` <span class="muted">(${sideText(sd)} side)</span>` : ""}</h1>
-    <a class="btn secondary" href="#/">Back</a></div>
+  ${pageHead({ crumbs: assignment ? [["Today", "#/"], [ex.name]] : [["Exercise library", "#/library"], [ex.name], ["Try it"]],
+    title: `${esc(ex.name)} <span class="muted" id="sideLbl" style="font-weight:500">${sd ? `(${sideText(sd)} side)` : ""}</span>`,
+    sub: assignment ? `${assignment.sets} sets × ${assignment.reps} repetitions${assignment.notes ? " · " + esc(assignment.notes) : ""}` : "Live analysis - nothing is saved to a patient's record.",
+    actions: `<a class="btn secondary" href="${back}">${icon("chevron-left", "sm")}Back</a>` })}
   <div class="live">
     <div>
       <div class="stage" id="stage">
         <video id="vid" playsinline muted></video>
         <canvas id="cv"></canvas>
         <div class="badge hide" id="badge"></div>
+        <div class="hud hide" id="hud"><div class="l">Repetitions</div><div class="n"><span id="hudCount">0</span><small> / ${tgt}</small></div></div>
         <div class="overlay-msg hide" id="msg"></div>
       </div>
-      <div class="card" id="setup" style="margin-top:1rem">
-        <h3>Before you start</h3>
-        <p>${esc(ex.instructions)}</p>
-        <p class="note small">Place the camera so it sees your <b>whole body</b>, about 2–3 m away, with you facing it <b>${esc(ex.view)}</b>. Good, even light helps.</p>
-        <div class="row">
-          <button class="btn big" id="useCam">Start with camera</button>
-          <label class="btn secondary" style="margin:0">Use a video file<input type="file" id="file" accept="video/*" class="hide"></label>
-          ${samples.filter((s) => s.exercise === exKey).map((s) => `<button class="btn secondary small" data-sample="${esc(s.url)}">Demo video: ${esc(s.label)}</button>`).join("")}
+      <section class="panel mt" id="setup"><div class="panel-head"><h2>Before you start</h2><label class="check small"><input type="checkbox" id="speak" checked> Read feedback aloud</label></div>
+        <div class="panel-body">
+        <p style="margin-top:0">${esc(ex.instructions)}</p>
+        <ul class="checklist">
+          <li>${icon("camera")}<span>Place the camera so it sees your <b>whole body</b>, about 2–3 m away.</span></li>
+          <li>${icon("user")}<span>Face the camera <b>${esc(ex.view)}</b>${sd ? `, exercising your <b>${sideText(sd)}</b> side` : ""}.</span></li>
+          <li>${icon("sparkle")}<span>Good, even light helps - avoid a bright window behind you.</span></li>
+        </ul></div>
+        <div class="panel-foot row">
+          <button class="btn big" id="useCam">${icon("play", "sm")}Start with camera</button>
+          <label class="btn secondary" style="margin:0">${icon("upload", "sm")}Use a video file<input type="file" id="file" accept="video/*" class="hide"></label>
+          ${samples.filter((s) => s.exercise === exKey).map((s) => `<button class="btn ghost small" data-sample="${esc(s.url)}">${icon("eye", "sm")}Demo: ${esc(s.label)}</button>`).join("")}
         </div>
-        <label class="row small" style="font-weight:400;margin-top:.8rem;gap:.4rem"><input type="checkbox" id="speak" checked style="width:auto"> Read feedback aloud</label>
-      </div>
+      </section>
     </div>
-    <aside class="grid" style="align-content:start">
-      <div class="card center">
-        <div class="stat-label">Repetitions</div>
-        <div class="counter"><span id="count">0</span><span class="muted" style="font-size:1.6rem"> / ${tgt}</span></div>
+    <aside class="stack">
+      <section class="panel"><div class="panel-body center">
+        <div class="kpi-label" style="justify-content:center">${icon("activity")}Repetitions</div>
+        <div class="counter mt-s"><span id="count">0</span><span class="muted" style="font-size:24px;font-weight:500"> / ${tgt}</span></div>
         <div class="small muted" id="setinfo">${assignment ? `${assignment.sets} sets × ${assignment.reps}` : ""}</div>
-        <div style="margin-top:.8rem" class="stat-label">Movement</div>
-        <div class="gauge" title="How far you are into the movement"><span id="gauge" style="width:0%"></span></div>
-      </div>
-      <div class="card">
-        <div class="row spread"><h3>Last repetition</h3><span id="lastScore"></span></div>
-        <div id="lastFb" class="muted">Waiting for your first repetition…</div>
-      </div>
-      <div class="card"><h3>This session</h3><div class="rep-list" id="reps"></div></div>
-      <button class="btn danger big hide" id="stop">Finish session</button>
-      <div class="small muted" id="perf"></div>
+        <div class="kpi-label mt" style="justify-content:space-between"><span>Movement</span><span class="xs subtle">rest → full</span></div>
+        <div class="gauge mt-s" title="How far you are into the movement"><span id="gauge" style="width:0%"></span></div>
+      </div></section>
+      <section class="panel"><div class="panel-head"><h3>Last repetition</h3><span id="lastScore"></span></div>
+        <div class="panel-body" id="lastFb" style="color:var(--muted)">Waiting for your first repetition…</div></section>
+      <section class="panel"><div class="panel-head"><h3>This session</h3></div><div class="panel-body"><div class="rep-list" id="reps"></div></div></section>
+      <button class="btn danger big block hide" id="stop">${icon("check", "sm")}Finish session</button>
+      <div class="xs subtle" id="perf"></div>
     </aside>
   </div>`;
 
@@ -59,6 +64,8 @@ export async function liveView(root, { assignment = null, exercise = null, side 
   const msgEl = root.querySelector("#msg"), badge = root.querySelector("#badge");
   let ws = null, running = false, source = "camera", stream = null, lastSend = 0, count = 0, ended = false;
   let highlight = null, highlightUntil = 0, frames = 0, tStart = 0, detectMs = 0, lastFramingMsg = 0;
+  // live frame rate: the counter needs several poses per second; a slow device gets the faster "lite" model
+  let fpsWin = { t: 0, f: 0 }, liveFps = 0, switching = false, slowWarned = false;
   const win = {};
 
   const say = (text) => {
@@ -113,7 +120,7 @@ export async function liveView(root, { assignment = null, exercise = null, side 
       running = true; tStart = performance.now();
       showMsg(kindIntro(), 4000);
       badge.textContent = e.personal ? "Using your personal baseline" : (source === "camera" ? "Live" : "Analysing video");
-      badge.classList.remove("hide");
+      badge.classList.remove("hide"); root.querySelector("#hud").classList.remove("hide");
       if (source === "camera") requestAnimationFrame(loop);
       else stepVideo();
     } else if (e.type === "error") {
@@ -121,11 +128,14 @@ export async function liveView(root, { assignment = null, exercise = null, side 
     } else if (e.type === "tick") {
       root.querySelector("#gauge").style.width = Math.max(0, Math.min(100, e.progress * 100)) + "%";
     } else if (e.type === "rep_counted") {
-      count = e.count; root.querySelector("#count").textContent = count;
+      count = e.count; root.querySelector("#count").textContent = count; root.querySelector("#hudCount").textContent = count;
       if (navigator.vibrate) navigator.vibrate(60);
       if (count === tgt) { say("Well done, that was your last repetition."); showMsg("Target reached! You can finish the session.", 5000); }
     } else if (e.type === "rep_scored") {
       addRep(e);
+    } else if (e.type === "side") {
+      showMsg(`Detected your ${sideText(e.side)} side.`, 3000);
+      root.querySelector("#sideLbl").textContent = `(${sideText(e.side)} side)`;
     } else if (e.type === "no_person") {
       showMsg("I can't see you - step back into the picture.");
     } else if (e.type === "summary") {
@@ -168,8 +178,26 @@ export async function liveView(root, { assignment = null, exercise = null, side 
     if (running) finish();
   }
 
+  async function checkSpeed() {
+    const now = performance.now();
+    if (!fpsWin.t) { fpsWin = { t: now, f: frames }; return; }
+    if (now - fpsWin.t < 2000) return;
+    liveFps = (frames - fpsWin.f) * 1000 / (now - fpsWin.t);
+    fpsWin = { t: now, f: frames };
+    if (liveFps < 12 && poseModel() === "full" && !switching) {
+      switching = true;                          // too few poses per second for reliable counting
+      await loadPose("lite");
+      switching = false; fpsWin = { t: 0, f: 0 };
+    } else if (liveFps < 5 && poseModel() === "lite" && !slowWarned) {
+      slowWarned = true;
+      showMsg("This device is slow, so please move steadily and pause briefly at the top and bottom of each repetition.", 7000);
+    }
+  }
+
   function loop() {
     if (!running) return;
+    if (switching) { requestAnimationFrame(loop); return; }
+    if (source === "camera") checkSpeed();
     if (vid.readyState >= 2 && !vid.paused) {
       const t0 = performance.now();
       const res = detect(vid);
@@ -211,7 +239,7 @@ export async function liveView(root, { assignment = null, exercise = null, side 
     }
     requestAnimationFrame(loop);
   }
-  const landmarkerInfo = () => "on this device";
+  const landmarkerInfo = () => `${poseInfo()}${liveFps ? `, ${liveFps.toFixed(0)} frames/s` : ""}`;
 
   function finish() {
     if (ended) return;
@@ -229,22 +257,21 @@ export async function liveView(root, { assignment = null, exercise = null, side 
   function showSummary(s) {
     stopMedia();
     msgEl.classList.add("hide");
-    const box = document.createElement("div");
-    box.className = "card"; box.style.marginTop = "1rem";
+    const box = document.createElement("section");
+    box.className = "panel mt";
     if (!s.reps) {
-      box.innerHTML = `<h2>No repetitions recorded</h2><p class="muted">Nothing was saved. Check that the camera sees your whole body and try again.</p><a class="btn" href="#/">Back</a>`;
+      box.innerHTML = `<div class="panel-body">${'<div class="empty"><div class="icon-wrap">' + icon("info") + '</div><h3>No repetitions recorded</h3><p class="small">Nothing was saved. Check that the camera sees your whole body and try again.</p>'}<a class="btn mt" href="${back}">Back</a></div></div>`;
     } else {
       const f = s.factors || {};
-      box.innerHTML = `<h2>Session complete</h2>
-        <div class="grid g3">
-          <div><div class="stat">${s.reps}</div><div class="stat-label">repetitions (target ${tgt})</div></div>
-          <div><div class="stat" style="color:${scoreColor(s.mean_score)}">${Math.round(s.mean_score)}</div><div class="stat-label">average score</div></div>
-          <div><div class="stat">${Math.round(s.consistency)}</div><div class="stat-label">consistency</div></div>
+      box.innerHTML = `<div class="panel-head"><h2>${icon("check-circle")} Session complete</h2>${scorePill(s.mean_score)}</div><div class="panel-body">
+        <div class="kpis">
+          <div class="kpi"><div class="kpi-label">Repetitions</div><div class="kpi-value">${s.reps}<small> / ${tgt}</small></div></div>
+          <div class="kpi"><div class="kpi-label">Average score</div><div class="kpi-value" style="color:${scoreColor(s.mean_score)}">${Math.round(s.mean_score)}</div></div>
+          <div class="kpi"><div class="kpi-label">Consistency</div><div class="kpi-value">${Math.round(s.consistency)}</div></div>
         </div>
-        <h3 style="margin-top:1rem">Breakdown</h3>
-        <table>${Object.entries(f).filter(([, v]) => v != null).map(([k, v]) => `<tr><td>${FACTOR[k] || k}</td><td style="width:60%"><div class="progress"><span style="width:${v}%;background:${scoreColor(v)}"></span></div></td><td>${Math.round(v)}</td></tr>`).join("")}</table>
-        ${s.weakest ? `<p class="note small" style="margin-top:.8rem">Focus for next time: <b>${esc(FACTOR[s.weakest] || s.weakest)}</b>.</p>` : ""}
-        <div class="row" style="margin-top:1rem"><a class="btn" href="#/">Done</a></div>`;
+        <table class="mt">${Object.entries(f).filter(([, v]) => v != null).map(([k, v]) => `<tr><td style="padding-left:0">${FACTOR[k] || k}</td><td style="width:55%"><div class="progress"><span style="width:${v}%;background:${scoreColor(v)}"></span></div></td><td class="r num" style="padding-right:0">${Math.round(v)}</td></tr>`).join("")}</table>
+        ${s.weakest ? `<div class="alert info mt">${icon("flag", "sm")}<span>Focus for next time: <b>${esc(FACTOR[s.weakest] || s.weakest)}</b>.</span></div>` : ""}</div>
+        <div class="panel-foot row" style="justify-content:flex-end"><a class="btn" href="${back}">Done</a></div>`;
       toast("Session saved");
     }
     root.querySelector("#setup").replaceWith(box);

@@ -4,10 +4,14 @@ import { FilesetResolver, PoseLandmarker } from "/vendor/mediapipe/vision_bundle
 
 let landmarker = null;
 let loading = null;
+let current = null;
 
+// Load the pose model ("full" or the faster "lite"). Calling it with another model swaps the model.
 export async function loadPose(model = "full") {
-  if (landmarker) return landmarker;
-  if (loading) return loading;
+  if (landmarker && current === model) return landmarker;
+  if (loading && current === model) return loading;
+  if (landmarker) { try { landmarker.close(); } catch (e) { /* already closed */ } landmarker = null; }
+  current = model;
   loading = (async () => {
     const files = await FilesetResolver.forVisionTasks("/vendor/mediapipe/wasm");
     const make = (delegate) => PoseLandmarker.createFromOptions(files, {
@@ -23,7 +27,11 @@ export async function loadPose(model = "full") {
 }
 
 let lastTs = 0;
+export const poseInfo = () => (landmarker ? `${current} model, ${landmarker._delegate}` : "loading");
+export const poseModel = () => current;
+
 export function detect(video) {
+  if (!landmarker) return null;
   let ts = performance.now();
   if (ts <= lastTs) ts = lastTs + 1;
   lastTs = ts;

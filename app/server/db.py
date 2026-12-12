@@ -97,6 +97,54 @@ class Baseline(Base):
     data_enc: Mapped[bytes] = mapped_column(LargeBinary)
 
 
+class CustomExercise(Base):
+    """An exercise a doctor created by recording it (Milestone 8). The definition (counting weights, joints,
+    side) is not personal data; the recordings are (CustomRecording, encrypted)."""
+    __tablename__ = "custom_exercises"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    key: Mapped[str] = mapped_column(String(40), unique=True, index=True)
+    doctor_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    name: Mapped[str] = mapped_column(String(80))
+    instructions: Mapped[str] = mapped_column(Text, default="")
+    region: Mapped[str] = mapped_column(String(10), default="whole")      # arms | legs | trunk | whole
+    sided: Mapped[bool] = mapped_column(Boolean, default=False)
+    side: Mapped[str | None] = mapped_column(String(1), nullable=True)    # side the doctor used (one-sided)
+    view: Mapped[str] = mapped_column(String(20), default="front")        # front | 45 deg
+    status: Mapped[str] = mapped_column(String(10), default="draft")      # draft | published | archived
+    shared: Mapped[bool] = mapped_column(Boolean, default=False)          # visible to the other doctors
+    strictness: Mapped[str] = mapped_column(String(10), default="normal")
+    definition: Mapped[str | None] = mapped_column(Text, nullable=True)   # JSON of the built Exercise
+    report: Mapped[str | None] = mapped_column(Text, nullable=True)       # JSON: self-check of the last build
+    created: Mapped[dt.datetime] = mapped_column(DateTime, default=now)
+    updated: Mapped[dt.datetime] = mapped_column(DateTime, default=now)
+
+
+class CustomRecording(Base):
+    """A recording of a doctor-created exercise: the doctor's correct repetitions, or a typical mistake."""
+    __tablename__ = "custom_recordings"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    exercise_id: Mapped[int] = mapped_column(ForeignKey("custom_exercises.id"), index=True)
+    kind: Mapped[str] = mapped_column(String(10), default="correct")      # correct | mistake
+    text: Mapped[str] = mapped_column(Text, default="")                   # correction text of a mistake
+    n_stated: Mapped[int] = mapped_column(Integer, default=0)
+    view: Mapped[str | None] = mapped_column(String(20), nullable=True)
+    analysis: Mapped[str | None] = mapped_column(Text, nullable=True)     # JSON: repetitions found, gates, trace
+    included: Mapped[str | None] = mapped_column(Text, nullable=True)     # JSON list of repetition indices
+    data_enc: Mapped[bytes] = mapped_column(LargeBinary)                  # encrypted npz: times + landmarks
+    created: Mapped[dt.datetime] = mapped_column(DateTime, default=now)
+
+
+class RepLabel(Base):
+    """A doctor's correct / incorrect judgement of one repetition of a session (learning stage, Milestone 8)."""
+    __tablename__ = "rep_labels"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    session_id: Mapped[int] = mapped_column(ForeignKey("sessions.id"), index=True)
+    rep_n: Mapped[int] = mapped_column(Integer)
+    label: Mapped[int] = mapped_column(Integer)                            # 1 correct, 0 incorrect
+    doctor_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
+    created: Mapped[dt.datetime] = mapped_column(DateTime, default=now)
+
+
 class AuditLog(Base):
     __tablename__ = "audit"
     id: Mapped[int] = mapped_column(Integer, primary_key=True)

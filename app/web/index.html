@@ -4,19 +4,17 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>RehabNet</title>
-  <meta name="theme-color" content="#122B4A">
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23122B4A'/%3E%3Cpath d='M18 40l9-14 8 10 6-8 7 12' stroke='%232DD4BF' stroke-width='5' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+  <meta name="theme-color" content="#0c1424">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230d7a71'/%3E%3Cpath d='M14 40l11-16 9 11 7-9 9 14' stroke='%23fff' stroke-width='6' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="/static/style.css">
 </head>
-<body>
-  <header class="topbar">
-    <a class="brand" href="#/" aria-label="RehabNet home">
-      <svg viewBox="0 0 64 64" width="28" height="28" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#2DD4BF" opacity=".18"/><path d="M14 40l10-15 9 11 7-9 10 13" stroke="#2DD4BF" stroke-width="5" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
-      <span>RehabNet</span>
-    </a>
-    <nav id="nav" class="nav"></nav>
-  </header>
-  <main id="app" class="container" tabindex="-1"></main>
+<body class="auth">
+  <a class="sr-only" href="#app">Skip to content</a>
+  <div class="mob-bar"><button id="navToggle" aria-label="Open navigation"><svg class="icon" viewBox="0 0 24 24"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button><b>RehabNet</b></div>
+  <div class="shell">
+    <aside class="sidebar" id="sidebar" aria-label="Main navigation"></aside>
+    <div class="main"><main id="app" class="page" tabindex="-1"></main></div>
+  </div>
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
   <script type="module" src="/static/app.js"></script>
 </body>

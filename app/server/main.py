@@ -17,7 +17,7 @@ from pydantic import BaseModel, Field
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 
-from rehabnet.core.exercises import EXERCISES  # noqa: E402
+from rehabnet.core.exercises import EXERCISES, exercise_name, get_exercise, is_known  # noqa: E402
 
 from . import security as sec  # noqa: E402
 from .config import WEB_DIR  # noqa: E402
@@ -88,20 +88,36 @@ def user_json(u: User):
 
 
 def assignment_json(a: Assignment):
-    ex = EXERCISES[a.exercise]
-    return dict(id=a.id, exercise=a.exercise, name=ex.name, side=a.side, sets=a.sets, reps=a.reps,
+    return dict(id=a.id, exercise=a.exercise, name=exercise_name(a.exercise), custom=a.exercise not in EXERCISES, side=a.side, sets=a.sets, reps=a.reps,
                 per_week=a.per_week, notes=a.notes, active=a.active, created=a.created.isoformat())
 
 
 def session_json(x: ExSession, detail=False):
-    d = dict(id=x.id, patient_id=x.patient_id, exercise=x.exercise, name=EXERCISES[x.exercise].name, side=x.side,
+    d = dict(id=x.id, patient_id=x.patient_id, exercise=x.exercise, name=exercise_name(x.exercise), side=x.side,
              started=x.started.isoformat() + "Z", ended=x.ended.isoformat() + "Z" if x.ended else None,
              reps=x.reps, target_reps=x.target_reps, mean_score=x.mean_score, consistency=x.consistency,
              rom_score=x.rom_score, stability_score=x.stability_score, weakest=x.weakest,
              camera_view=x.camera_view, source=x.source, assignment_id=x.assignment_id)
     if detail:
-        d["data"] = sec.decrypt_json(x.data_enc)
+        data = sec.decrypt_json(x.data_enc) or {}
+        d["data"] = {k: v for k, v in data.items() if k != "segments"}   # raw signal rows: only for baselines
+        from .custom import session_labels
+        s = SessionLocal()
+        try:
+            d["labels"] = session_labels(s, x.id)
+        finally:
+            s.close()
+        d["custom"] = x.exercise not in EXERCISES
     return d
+
+
+def baseline_json(b: Baseline):
+    from .baseline import is_full
+    data = sec.decrypt_json(b.data_enc) or {}
+    return dict(id=b.id, exercise=b.exercise, name=exercise_name(b.exercise), side=b.side,
+                created=b.created.isoformat() + "Z", reps=len(data.get("reps", [])), session_id=data.get("session_id"),
+                count_rom=data.get("count_rom"), mean_score=data.get("mean_score"),
+                personalises_form=is_full(data))
 
 
 # ------------------------------------------------------------------ auth
@@ -206,14 +222,16 @@ def mfa_disable(body: CodeIn, u: User = Depends(current_user), s=Depends(db)):
 
 # ------------------------------------------------------------------ exercise library
 @app.get("/api/exercises")
-def exercises():
+def exercises(u: User = Depends(current_user), s=Depends(db)):
+    """Built-in exercises + the doctor-created ones this user may see (Milestone 8)."""
     media = os.path.join(WEB_DIR, "media")
     out = []
     for k, e in EXERCISES.items():
         clip = next((f"/media/{f}" for f in (f"{k}.webm", f"{k}.gif", f"{k}.mp4") if os.path.exists(os.path.join(media, f))), None)
         out.append(dict(key=k, name=e.name, instructions=e.instructions, sided=e.sided, demo=clip,
-                        view=RECOMMENDED_VIEW.get(k, "front")))
-    return out
+                        view=RECOMMENDED_VIEW.get(k, "front"), custom=False))
+    from .custom import custom_listing
+    return out + custom_listing(s, u)
 
 
 @app.get("/api/samples")
@@ -242,11 +260,54 @@ def list_patients(d: User = Depends(doctor_only), s=Depends(db)):
         week = [x for x in ss if x.started > now() - dt.timedelta(days=7)]
         act = s.query(Assignment).filter(Assignment.patient_id == p.id, Assignment.active.is_(True)).all()
         planned = sum(a.per_week for a in act)
+        recent = [x.mean_score for x in reversed(ss[:10]) if x.mean_score is not None]
+        trend = None
+        if len(recent) >= 4:
+            h = len(recent) // 2
+            trend = round(sum(recent[h:]) / len(recent[h:]) - sum(recent[:h]) / h, 1)
         out.append(dict(**user_json(p), assignments=len(act), sessions=len(ss),
                         last_session=ss[0].started.isoformat() + "Z" if ss else None,
-                        last_score=ss[0].mean_score if ss else None,
+                        last_score=ss[0].mean_score if ss else None, recent_scores=recent, score_trend=trend,
+                        sessions_week=len(week), planned_week=planned,
                         adherence_week=(min(100, round(100 * len(week) / planned)) if planned else None)))
     return out
+
+
+@app.get("/api/overview")
+def overview(d: User = Depends(doctor_only), s=Depends(db)):
+    """Doctor's home: this week's figures (vs last week), patients needing attention, recent sessions."""
+    pats = list_patients(d, s)
+    ids = [p["id"] for p in pats]
+    t = now()
+    ss = (s.query(ExSession).filter(ExSession.patient_id.in_(ids), ExSession.ended.isnot(None),
+                                    ExSession.started > t - dt.timedelta(days=14)).order_by(ExSession.started.desc()).all()) if ids else []
+    week = [x for x in ss if x.started > t - dt.timedelta(days=7)]
+    prev = [x for x in ss if x.started <= t - dt.timedelta(days=7)]
+
+    def avg(v):
+        v = [x for x in v if x is not None]
+        return round(sum(v) / len(v), 1) if v else None
+    names = {p["id"]: p["full_name"] for p in pats}
+    attention = []
+    for p in pats:
+        if not p["assignments"]:
+            continue
+        if p["last_session"] is None:
+            attention.append(dict(id=p["id"], name=p["full_name"], level="warn", reason="Has not started the program yet"))
+            continue
+        last = dt.datetime.fromisoformat(p["last_session"].rstrip("Z"))
+        if t - last > dt.timedelta(days=7):
+            attention.append(dict(id=p["id"], name=p["full_name"], level="bad", reason=f"No session for {(t - last).days} days"))
+        elif p["adherence_week"] is not None and p["adherence_week"] < 50:
+            attention.append(dict(id=p["id"], name=p["full_name"], level="warn", reason=f"Adherence {p['adherence_week']} % this week"))
+        if p["score_trend"] is not None and p["score_trend"] <= -8:
+            attention.append(dict(id=p["id"], name=p["full_name"], level="warn", reason=f"Scores falling ({p['score_trend']:+.0f})"))
+    adh = [p["adherence_week"] for p in pats if p["adherence_week"] is not None]
+    return dict(patients=len(pats), active=sum(1 for p in pats if p["assignments"]),
+                sessions_week=len(week), sessions_prev=len(prev),
+                score_week=avg([x.mean_score for x in week]), score_prev=avg([x.mean_score for x in prev]),
+                adherence=round(sum(adh) / len(adh)) if adh else None, attention=attention,
+                recent=[dict(**session_json(x), patient_name=names.get(x.patient_id, "")) for x in ss[:8]])
 
 
 @app.post("/api/patients")
@@ -268,7 +329,12 @@ def get_patient(pid: int, d: User = Depends(doctor_only), s=Depends(db)):
     p = patient_of(s, d, pid)
     asg = s.query(Assignment).filter(Assignment.patient_id == p.id).order_by(Assignment.created.desc()).all()
     ss = s.query(ExSession).filter(ExSession.patient_id == p.id, ExSession.ended.isnot(None)).order_by(ExSession.started.desc()).all()
-    return dict(patient=user_json(p), assignments=[assignment_json(a) for a in asg], sessions=[session_json(x) for x in ss])
+    bl = s.query(Baseline).filter(Baseline.patient_id == p.id).order_by(Baseline.created.desc()).all()
+    latest = {}
+    for b in bl:   # the newest baseline per exercise and side is the one in use
+        latest.setdefault((b.exercise, b.side), b)
+    return dict(patient=user_json(p), assignments=[assignment_json(a) for a in asg], sessions=[session_json(x) for x in ss],
+                baselines=[baseline_json(b) for b in latest.values()])
 
 
 @app.post("/api/patients/{pid}/reset_password")
@@ -294,9 +360,15 @@ class AssignIn(BaseModel):
 def add_assignment(pid: int, body: AssignIn, d: User = Depends(doctor_only), s=Depends(db)):
     p = patient_of(s, d, pid)
     if body.exercise not in EXERCISES:
-        raise HTTPException(400, "Unknown exercise")
-    side = body.side if EXERCISES[body.exercise].sided and body.side in ("l", "r") else None
-    if EXERCISES[body.exercise].sided and side is None:
+        from .custom import custom_of, visible
+        cx = custom_of(s, body.exercise)
+        if cx is None or not visible(cx, d):
+            raise HTTPException(400, "Unknown exercise")
+        if cx.status != "published" or not is_known(cx.key):
+            raise HTTPException(400, "Publish this exercise before prescribing it")
+    ex = get_exercise(body.exercise)
+    side = body.side if ex.sided and body.side in ("l", "r") else None
+    if ex.sided and side is None:
         side = "r"
     a = Assignment(patient_id=p.id, doctor_id=d.id, exercise=body.exercise, side=side, sets=body.sets, reps=body.reps,
                    per_week=body.per_week, notes=body.notes[:1000])
@@ -412,21 +484,23 @@ async def ws_session(ws: WebSocket):
             exn, side, target = a.exercise, a.side, a.reps * a.sets
         else:
             exn, side, target = msg.get("exercise"), msg.get("side"), int(msg.get("target", 10))
-            if exn not in EXERCISES:
-                await ws.send_text(json.dumps(dict(type="error", message="Unknown exercise")))
-                return
-        personal = pth = None
+        from .custom import can_use
+        if not is_known(exn) or not can_use(s, u, exn, a):
+            await ws.send_text(json.dumps(dict(type="error", message="Unknown exercise")))
+            return
+        personal = pth = pq = None
         b = s.query(Baseline).filter(Baseline.patient_id == u.id, Baseline.exercise == exn, Baseline.side == side).order_by(Baseline.created.desc()).first()
         if b is not None:
-            from .baseline import model_from_baseline, personal_thresholds
+            from .baseline import model_from_baseline, personal_thresholds, quality_from_baseline
             bdata = sec.decrypt_json(b.data_enc)
             personal, pth = model_from_baseline(exn, side, bdata), personal_thresholds(exn, side, bdata)
-        live = LiveSession(exn, side, target, personal_model=personal, thresholds=pth)
+            pq = quality_from_baseline(exn, side, bdata)
+        live = LiveSession(exn, side, target, personal_model=personal, thresholds=pth, personal_quality=pq)
         rec = ExSession(patient_id=u.id, assignment_id=a.id if a else None, exercise=exn, side=live.side,
                         target_reps=target, source=msg.get("source", "camera")[:10])
         s.add(rec)
         s.commit()
-        await ws.send_text(json.dumps(dict(type="ready", session_id=rec.id, exercise=exn, name=EXERCISES[exn].name,
+        await ws.send_text(json.dumps(dict(type="ready", session_id=rec.id, exercise=exn, name=exercise_name(exn),
                                            side=live.side, target=target, personal=personal is not None)))
         last_tick = 0.0
         while True:
@@ -460,6 +534,7 @@ async def ws_session(ws: WebSocket):
             rec.stability_score = round(f["stability"], 1) if f.get("stability") is not None else None
             rec.weakest = sm.get("weakest")
             rec.camera_view = max(views, key=views.get) if views else None
+            rec.side = live.side
             rec.data_enc = sec.encrypt_json(res)
             if rec.reps == 0:
                 s.delete(rec)
@@ -474,30 +549,53 @@ async def ws_session(ws: WebSocket):
         s.close()
 
 
-# ------------------------------------------------------------------ baseline (Milestone 4)
-@app.post("/api/patients/{pid}/baseline/{sid}")
-def set_baseline(pid: int, sid: int, d: User = Depends(doctor_only), s=Depends(db)):
-    """Doctor marks a supervised session as the patient's personal reference for that exercise."""
+# ------------------------------------------------------------------ baseline (Milestone 4, reworked in Milestone 9)
+class BaselineIn(BaseModel):
+    reps: list[int] | None = None     # repetition numbers the doctor approved; None = all except outliers
+
+
+@app.get("/api/patients/{pid}/baseline/{sid}/suggest")
+def suggest_baseline(pid: int, sid: int, d: User = Depends(doctor_only), s=Depends(db)):
+    """The repetitions of a session that would be used by default (all except outliers), for the doctor to review."""
     p = patient_of(s, d, pid)
     x = s.get(ExSession, sid)
     if not x or x.patient_id != p.id:
         raise HTTPException(404, "Session not found")
-    from .baseline import baseline_from_session
-    data = baseline_from_session(sec.decrypt_json(x.data_enc), x.exercise, x.side)
+    from .baseline import select_baseline_reps
+    data = sec.decrypt_json(x.data_enc) or {}
+    reps, segs = data.get("reps", []), data.get("segments", [])
+    keep = select_baseline_reps(segs, x.exercise, x.side) if len(segs) == len(reps) else list(range(len(reps)))
+    return dict(reps=[reps[i]["n"] for i in keep], total=len(reps))
+
+
+@app.post("/api/patients/{pid}/baseline/{sid}")
+def set_baseline(pid: int, sid: int, body: BaselineIn | None = None, d: User = Depends(doctor_only), s=Depends(db)):
+    """Doctor marks a supervised session as the patient's personal reference for that exercise and approves its
+    repetitions. Replaces any earlier baseline of that exercise and side."""
+    p = patient_of(s, d, pid)
+    x = s.get(ExSession, sid)
+    if not x or x.patient_id != p.id:
+        raise HTTPException(404, "Session not found")
+    from .baseline import MIN_REPS, baseline_from_session
+    data = baseline_from_session(sec.decrypt_json(x.data_enc), x.exercise, x.side, keep=body.reps if body else None)
     if data is None:
-        raise HTTPException(400, "Not enough good repetitions in this session to use it as a baseline (need 5 or more)")
-    s.add(Baseline(patient_id=p.id, exercise=x.exercise, side=x.side, data_enc=sec.encrypt_json(data)))
+        raise HTTPException(400, f"A baseline needs at least {MIN_REPS} approved repetitions from this session")
+    data["session_id"] = sid
+    s.query(Baseline).filter(Baseline.patient_id == p.id, Baseline.exercise == x.exercise, Baseline.side == x.side).delete()
+    b = Baseline(patient_id=p.id, exercise=x.exercise, side=x.side, data_enc=sec.encrypt_json(data))
+    s.add(b)
     s.commit()
-    audit(s, d.id, "baseline_set", f"{p.username}:{x.exercise}:{sid}")
-    return dict(ok=True, reps=len(data["reps"]))
+    audit(s, d.id, "baseline_set", f"{p.username}:{x.exercise}:{sid}:{len(data['reps'])}")
+    return dict(ok=True, reps=len(data["reps"]), baseline=baseline_json(b))
 
 
 @app.delete("/api/patients/{pid}/baseline/{exercise}")
 def clear_baseline(pid: int, exercise: str, d: User = Depends(doctor_only), s=Depends(db)):
     p = patient_of(s, d, pid)
-    s.query(Baseline).filter(Baseline.patient_id == p.id, Baseline.exercise == exercise).delete()
+    n = s.query(Baseline).filter(Baseline.patient_id == p.id, Baseline.exercise == exercise).delete()
     s.commit()
-    return dict(ok=True)
+    audit(s, d.id, "baseline_cleared", f"{p.username}:{exercise}")
+    return dict(ok=True, removed=n)
 
 
 # ------------------------------------------------------------------ static web app
@@ -524,6 +622,14 @@ async def security_headers(request: Request, call_next):
 async def http_err(request: Request, exc: HTTPException):
     return JSONResponse(status_code=exc.status_code, content=dict(detail=exc.detail))
 
+
+# doctor-created exercises (Milestone 8): routes + the exercises built so far
+from . import custom as _custom  # noqa: E402
+
+_custom.install(app)
+_s0 = SessionLocal()
+_custom.load_registry(_s0)
+_s0.close()
 
 app.mount("/vendor", StaticFiles(directory=os.path.join(WEB_DIR, "vendor")), name="vendor")
 app.mount("/media", StaticFiles(directory=os.path.join(WEB_DIR, "media")), name="media")

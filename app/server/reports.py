@@ -14,7 +14,7 @@ from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet  # noqa: E4
 from reportlab.lib.units import cm  # noqa: E402
 from reportlab.platypus import Image, Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle  # noqa: E402
 
-from rehabnet.core.exercises import EXERCISES  # noqa: E402
+from rehabnet.core.exercises import exercise_name  # noqa: E402
 
 from . import security as sec  # noqa: E402
 from .db import Assignment, Session, User  # noqa: E402
@@ -22,7 +22,7 @@ from .progress import progress_report  # noqa: E402
 
 NAVY = colors.HexColor("#122B4A")
 TEAL = colors.HexColor("#0F766E")
-FACTOR = {"posture": "movement path", "similarity": "movement shape", "rom": "range of motion",
+FACTOR = {"form": "form check", "posture": "movement path", "similarity": "movement shape", "rom": "range of motion",
           "stability": "stability", "tempo": "tempo", "symmetry": "symmetry"}
 
 
@@ -71,7 +71,7 @@ def patient_pdf(s, p: User) -> bytes:
     if asg:
         rows = [["Exercise", "Side", "Sets x reps", "Per week", "Notes"]]
         for a in asg:
-            rows.append([EXERCISES[a.exercise].name, {"l": "left", "r": "right"}.get(a.side, "both"),
+            rows.append([exercise_name(a.exercise), {"l": "left", "r": "right"}.get(a.side, "both"),
                          f"{a.sets} x {a.reps}", str(a.per_week), Paragraph(a.notes or "-", small)])
         el.append(_table(rows, [4.3, 1.6, 2.2, 1.8, 7.5]))
     else:
@@ -86,6 +86,17 @@ def patient_pdf(s, p: User) -> bytes:
             rt = e["rom_trend"] + (f" ({e['rom_trend_per_week']:+.1f}/week)" if e["rom_trend_per_week"] is not None else "")
             rows.append([e["name"], str(e["sessions"]), _n(e["first_avg"]), _n(e["last_avg"]), st, rt])
         el.append(_table(rows, [3.6, 1.6, 2.0, 2.0, 4.0, 4.2]))
+        bl = [e for e in prog["exercises"] if e.get("baseline")]
+        if bl:
+            el.append(Spacer(1, 4))
+            rows = [["Exercise", "Personal baseline set", "Baseline range", "Recent range (last 3)", "Change"]]
+            for e in bl:
+                b = e["baseline"]
+                rows.append([e["name"], b["created"][:10], _deg(b["count_rom"]), _deg(e.get("rom_last_avg")),
+                             "-" if e.get("rom_vs_baseline") is None else f"{e['rom_vs_baseline']:+.0f}\u00b0"])
+            el.append(_table(rows, [3.6, 3.4, 3.0, 3.6, 3.8]))
+            el.append(Paragraph("Range = how far the main joint moved per repetition (median). With a personal baseline the "
+                                "patient's repetitions are judged against their own approved movement.", small))
     else:
         el.append(Paragraph("No sessions yet.", body))
 
@@ -108,14 +119,19 @@ def patient_pdf(s, p: User) -> bytes:
                         k = m["text"].split(" (")[0]
                         msgs[k] = msgs.get(k, 0) + 1
             top = max(msgs, key=msgs.get) if msgs else "Good repetitions"
-            rows.append([x.started.strftime("%d %b %H:%M"), EXERCISES[x.exercise].name, f"{x.reps}/{x.target_reps}",
+            rows.append([x.started.strftime("%d %b %H:%M"), exercise_name(x.exercise), f"{x.reps}/{x.target_reps}",
                          _n(x.mean_score), _n(x.consistency), FACTOR.get(x.weakest, x.weakest or "-"), Paragraph(top, small)])
         el.append(_table(rows, [2.3, 2.9, 1.3, 1.3, 1.9, 2.4, 5.3]))
     el.append(Spacer(1, 10))
     el.append(Paragraph("Scores are 0-100 and compare each repetition with correct demonstrations measured the same way "
-                        "(movement path, shape and stability). They support, but do not replace, clinical judgement.", small))
+                        "(posture, joint angles and movement path; a form check trained on physiotherapist-labelled repetitions). "
+                        "They support, but do not replace, clinical judgement.", small))
     doc.build(el)
     return buf.getvalue()
+
+
+def _deg(v):
+    return "-" if v is None else f"{v:.0f}\u00b0"
 
 
 def _n(v):

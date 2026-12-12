@@ -3,16 +3,24 @@ from __future__ import annotations
 
 import numpy as np
 
-from .exercises import EXERCISES, angle_index
-from .reps import RepThresholds, count_reps, trim_rep
+from .exercises import count_series
+from .reps import RepThresholds, count_reps, live_counter, trim_rep
 
 
-def segment_stream(angles: np.ndarray, exercise: str, side, th: RepThresholds):
-    """Count repetitions in a 10 Hz angle stream and return [(start, end, rep)] trimmed to the movement."""
-    idx = angle_index(EXERCISES[exercise].count_angle, side)
-    sig = np.nanmean(angles[:, idx], 1)
+def segment_stream(angles: np.ndarray, exercise, side, th: RepThresholds, live: bool = True, counter_kw: dict | None = None):
+    """Count repetitions in a 10 Hz angle stream and return [(start, end, rep)] trimmed to the movement.
+    live=True uses the app's live counter (adaptive, Milestone 7), so references and models are built from the same
+    repetition boundaries the app produces; live=False the original fixed counter."""
+    sig = count_series(exercise, angles, side)
     out = []
-    for r in count_reps(sig, th):
+    if live:
+        rc = live_counter(th, **(counter_kw or {}))
+        for x in sig:
+            rc.update(x)
+        th, reps = rc.th, rc.reps
+    else:
+        reps = count_reps(sig, th)
+    for r in reps:
         a, b = trim_rep(sig, r, th)
         if b - a >= 4:
             out.append((a, b, r))

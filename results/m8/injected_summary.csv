@@ -1,0 +1,5 @@
+mistake,custom_detected,builtin_detected,detected_with_doctor_text
+fast_x2,0.3548,0.284,0.1259
+lean_fwd,0.7049,0.6859,0.4054
+lean_side,0.5691,0.5756,0.1246
+range_half,0.1529,0.189,0.0624

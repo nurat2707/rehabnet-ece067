@@ -1,0 +1,8 @@
+,exercise,doctors,custom_auc,custom_correct_good,custom_incorrect_corrected,correct_given_lean_text,builtin_auc,builtin_correct_good,builtin_incorrect_corrected,builtin_v1_auc
+0,arm_abduction,15.0,0.4585,0.7982,0.1482,0.0103,0.755,0.708,0.69,0.652
+1,arm_vw,13.0,0.5874,0.8056,0.1851,0.0023,0.779,0.719,0.639,0.618
+2,pushup_table,9.0,0.6677,0.5051,0.6472,0.0857,0.816,0.717,0.77,0.8
+3,leg_abduction,15.0,0.7467,0.9251,0.3052,0.0,0.818,0.729,0.766,0.732
+4,lunge,9.0,0.5794,0.4761,0.5788,0.0043,0.7,0.758,0.508,0.575
+5,squat,9.0,0.7418,0.5634,0.6083,0.2555,0.761,0.724,0.567,0.679
+6,MEAN,11.6667,0.6303,0.6789,0.4122,0.0597,0.7715,0.7258,0.6567,0.676

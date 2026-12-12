@@ -1,0 +1,1557 @@
+condition,exercise,video,cam,person,gt,counted,tp,minutes
+as recorded (10 fps),arm_abduction,PM_000,c17,1,5,5,5,0.7233333333333334
+faster x1.5,arm_abduction,PM_000,c17,1,5,5,5,0.4822222222222222
+faster x2,arm_abduction,PM_000,c17,1,5,5,5,0.3616666666666667
+smaller range 0.6,arm_abduction,PM_000,c17,1,5,5,5,0.7233333333333334
+smaller range 0.4,arm_abduction,PM_000,c17,1,5,5,5,0.7233333333333334
+low fps 5 (jitter),arm_abduction,PM_000,c17,1,5,5,5,0.7214940069824579
+low fps 3 (jitter),arm_abduction,PM_000,c17,1,5,5,5,0.7226157485638957
+noisy landmarks (0.5 cm),arm_abduction,PM_000,c17,1,5,5,5,0.7233333333333334
+"live combo: x1.5, range 0.6, 5 fps, noise",arm_abduction,PM_000,c17,1,5,5,5,0.48032007895812295
+very low fps 1.5 (slow laptop),arm_abduction,PM_000,c17,1,5,5,5,0.7210969270640115
+"idle, 0.35 cm jitter (false counts)",arm_abduction,PM_000,c17,1,0,0,0,0.7233333333333334
+real pre-exercise period (false counts),arm_abduction,PM_000,c17,1,0,0,0,0.09
+as recorded (10 fps),arm_abduction,PM_000,c18,1,5,8,5,0.7233333333333334
+faster x1.5,arm_abduction,PM_000,c18,1,5,5,5,0.4822222222222222
+faster x2,arm_abduction,PM_000,c18,1,5,5,5,0.3616666666666667
+smaller range 0.6,arm_abduction,PM_000,c18,1,5,7,5,0.7233333333333334
+smaller range 0.4,arm_abduction,PM_000,c18,1,5,8,5,0.7233333333333334
+low fps 5 (jitter),arm_abduction,PM_000,c18,1,5,9,5,0.7231866994234333
+low fps 3 (jitter),arm_abduction,PM_000,c18,1,5,7,5,0.7165669955910607
+noisy landmarks (0.5 cm),arm_abduction,PM_000,c18,1,5,8,5,0.7233333333333334
+"live combo: x1.5, range 0.6, 5 fps, noise",arm_abduction,PM_000,c18,1,5,5,5,0.4802558152269853
+very low fps 1.5 (slow laptop),arm_abduction,PM_000,c18,1,5,7,5,0.7196075940765432
+"idle, 0.35 cm jitter (false counts)",arm_abduction,PM_000,c18,1,0,0,0,0.7233333333333334
+real pre-exercise period (false counts),arm_abduction,PM_000,c18,1,0,1,0,0.09
+as recorded (10 fps),arm_abduction,PM_001,c17,1,10,10,10,1.675
+faster x1.5,arm_abduction,PM_001,c17,1,10,10,10,1.1166666666666667
+faster x2,arm_abduction,PM_001,c17,1,10,10,10,0.8375
+smaller range 0.6,arm_abduction,PM_001,c17,1,10,10,10,1.675
+smaller range 0.4,arm_abduction,PM_001,c17,1,10,10,10,1.675
+low fps 5 (jitter),arm_abduction,PM_001,c17,1,10,10,10,1.6733827393384373
+low fps 3 (jitter),arm_abduction,PM_001,c17,1,10,10,10,1.6700231657152316
+noisy landmarks (0.5 cm),arm_abduction,PM_001,c17,1,10,10,10,1.675
+"live combo: x1.5, range 0.6, 5 fps, noise",arm_abduction,PM_001,c17,1,10,10,10,1.1139662689382053
+very low fps 1.5 (slow laptop),arm_abduction,PM_001,c17,1,10,10,10,1.6638221440260177
+"idle, 0.35 cm jitter (false counts)",arm_abduction,PM_001,c17,1,0,0,0,1.675
+real pre-exercise period (false counts),arm_abduction,PM_001,c17,1,0,0,0,0.06333333333333334
+as recorded (10 fps),arm_abduction,PM_001,c18,1,10,15,8,1.675
+faster x1.5,arm_abduction,PM_001,c18,1,10,13,8,1.1166666666666667
+faster x2,arm_abduction,PM_001,c18,1,10,8,7,0.8375
+smaller range 0.6,arm_abduction,PM_001,c18,1,10,16,8,1.675
+smaller range 0.4,arm_abduction,PM_001,c18,1,10,14,7,1.675
+low fps 5 (jitter),arm_abduction,PM_001,c18,1,10,15,8,1.6733574269108473
+low fps 3 (jitter),arm_abduction,PM_001,c18,1,10,14,8,1.6720932120237604
+noisy landmarks (0.5 cm),arm_abduction,PM_001,c18,1,10,15,8,1.675
+"live combo: x1.5, range 0.6, 5 fps, noise",arm_abduction,PM_001,c18,1,10,12,7,1.1162231806933325
+very low fps 1.5 (slow laptop),arm_abduction,PM_001,c18,1,10,15,8,1.6732869742390861
+"idle, 0.35 cm jitter (false counts)",arm_abduction,PM_001,c18,1,0,0,0,1.675
+real pre-exercise period (false counts),arm_abduction,PM_001,c18,1,0,1,0,0.06333333333333334
+as recorded (10 fps),arm_abduction,PM_002,c17,1,9,9,9,1.1083333333333334
+faster x1.5,arm_abduction,PM_002,c17,1,9,9,9,0.7388888888888889
+faster x2,arm_abduction,PM_002,c17,1,9,9,9,0.5541666666666667
+smaller range 0.6,arm_abduction,PM_002,c17,1,9,9,9,1.1083333333333334
+smaller range 0.4,arm_abduction,PM_002,c17,1,9,9,9,1.1083333333333334
+low fps 5 (jitter),arm_abduction,PM_002,c17,1,9,9,9,1.1075013589240723
+low fps 3 (jitter),arm_abduction,PM_002,c17,1,9,9,9,1.1077659680420993
+noisy landmarks (0.5 cm),arm_abduction,PM_002,c17,1,9,9,9,1.1083333333333334
+"live combo: x1.5, range 0.6, 5 fps, noise",arm_abduction,PM_002,c17,1,9,9,9,0.735622265620196
+very low fps 1.5 (slow laptop),arm_abduction,PM_002,c17,1,9,9,9,1.0982389322072434
+"idle, 0.35 cm jitter (false counts)",arm_abduction,PM_002,c17,1,0,0,0,1.1083333333333334
+real pre-exercise period (false counts),arm_abduction,PM_002,c17,1,0,0,0,0.075
+as recorded (10 fps),arm_abduction,PM_002,c18,1,9,9,9,1.1083333333333334
+faster x1.5,arm_abduction,PM_002,c18,1,9,9,9,0.7388888888888889
+faster x2,arm_abduction,PM_002,c18,1,9,9,9,0.5541666666666667
+smaller range 0.6,arm_abduction,PM_002,c18,1,9,9,9,1.1083333333333334
+smaller range 0.4,arm_abduction,PM_002,c18,1,9,9,9,1.1083333333333334
+low fps 5 (jitter),arm_abduction,PM_002,c18,1,9,9,9,1.1056795844072618
+low fps 3 (jitter),arm_abduction,PM_002,c18,1,9,9,9,1.106991450658246
+noisy landmarks (0.5 cm),arm_abduction,PM_002,c18,1,9,9,9,1.1083333333333334
+"live combo: x1.5, range 0.6, 5 fps, noise",arm_abduction,PM_002,c18,1,9,9,9,0.7381247829813017
+very low fps 1.5 (slow laptop),arm_abduction,PM_002,c18,1,9,9,9,1.1062528715724038
+"idle, 0.35 cm jitter (false counts)",arm_abduction,PM_002,c18,1,0,0,0,1.1083333333333334
+real pre-exercise period (false counts),arm_abduction,PM_002,c18,1,0,0,0,0.075
+as recorded (10 fps),arm_vw,PM_003,c17,1,16,19,16,2.658333333333333
+faster x1.5,arm_vw,PM_003,c17,1,16,19,16,1.7722222222222221
+faster x2,arm_vw,PM_003,c17,1,16,19,16,1.3291666666666666
+smaller range 0.6,arm_vw,PM_003,c17,1,16,19,16,2.658333333333333
+smaller range 0.4,arm_vw,PM_003,c17,1,16,19,16,2.658333333333333
+low fps 5 (jitter),arm_vw,PM_003,c17,1,16,19,16,2.65721284222586
+low fps 3 (jitter),arm_vw,PM_003,c17,1,16,19,16,2.6536375494862066
+noisy landmarks (0.5 cm),arm_vw,PM_003,c17,1,16,19,16,2.658333333333333
+"live combo: x1.5, range 0.6, 5 fps, noise",arm_vw,PM_003,c17,1,16,19,16,1.7718724982948684
+very low fps 1.5 (slow laptop),arm_vw,PM_003,c17,1,16,19,16,2.6538018931443124
+"idle, 0.35 cm jitter (false counts)",arm_vw,PM_003,c17,1,0,0,0,2.658333333333333
+real pre-exercise period (false counts),arm_vw,PM_003,c17,1,0,1,0,0.056666666666666664
+as recorded (10 fps),arm_vw,PM_003,c18,1,16,33,16,2.658333333333333
+faster x1.5,arm_vw,PM_003,c18,1,16,23,15,1.7722222222222221
+faster x2,arm_vw,PM_003,c18,1,16,20,13,1.3291666666666666
+smaller range 0.6,arm_vw,PM_003,c18,1,16,20,14,2.658333333333333
+smaller range 0.4,arm_vw,PM_003,c18,1,16,17,14,2.658333333333333
+low fps 5 (jitter),arm_vw,PM_003,c18,1,16,28,13,2.6554876781857093
+low fps 3 (jitter),arm_vw,PM_003,c18,1,16,29,16,2.6572231000500555
+noisy landmarks (0.5 cm),arm_vw,PM_003,c18,1,16,34,16,2.658333333333333
+"live combo: x1.5, range 0.6, 5 fps, noise",arm_vw,PM_003,c18,1,16,17,13,1.7693769076441512
+very low fps 1.5 (slow laptop),arm_vw,PM_003,c18,1,16,28,16,2.6569412745626573
+"idle, 0.35 cm jitter (false counts)",arm_vw,PM_003,c18,1,0,0,0,2.658333333333333
+real pre-exercise period (false counts),arm_vw,PM_003,c18,1,0,0,0,0.056666666666666664
+as recorded (10 fps),arm_vw,PM_004,c17,1,10,14,10,1.62
+faster x1.5,arm_vw,PM_004,c17,1,10,12,10,1.08
+faster x2,arm_vw,PM_004,c17,1,10,11,10,0.81
+smaller range 0.6,arm_vw,PM_004,c17,1,10,14,10,1.62
+smaller range 0.4,arm_vw,PM_004,c17,1,10,14,10,1.62
+low fps 5 (jitter),arm_vw,PM_004,c17,1,10,13,10,1.6194746229427652
+low fps 3 (jitter),arm_vw,PM_004,c17,1,10,13,10,1.6185607640350825
+noisy landmarks (0.5 cm),arm_vw,PM_004,c17,1,10,13,10,1.62
+"live combo: x1.5, range 0.6, 5 fps, noise",arm_vw,PM_004,c17,1,10,12,10,1.077134641398531
+very low fps 1.5 (slow laptop),arm_vw,PM_004,c17,1,10,13,10,1.6159191706755969
+"idle, 0.35 cm jitter (false counts)",arm_vw,PM_004,c17,1,0,0,0,1.62
+real pre-exercise period (false counts),arm_vw,PM_004,c17,1,0,1,0,0.14666666666666667
+as recorded (10 fps),arm_vw,PM_004,c18,1,10,14,10,1.62
+faster x1.5,arm_vw,PM_004,c18,1,10,13,10,1.08
+faster x2,arm_vw,PM_004,c18,1,10,12,10,0.81
+smaller range 0.6,arm_vw,PM_004,c18,1,10,14,10,1.62
+smaller range 0.4,arm_vw,PM_004,c18,1,10,14,10,1.62
+low fps 5 (jitter),arm_vw,PM_004,c18,1,10,14,10,1.616589996056735
+low fps 3 (jitter),arm_vw,PM_004,c18,1,10,14,10,1.6166981277968873
+noisy landmarks (0.5 cm),arm_vw,PM_004,c18,1,10,14,10,1.62
+"live combo: x1.5, range 0.6, 5 fps, noise",arm_vw,PM_004,c18,1,10,14,10,1.0799891393587895
+very low fps 1.5 (slow laptop),arm_vw,PM_004,c18,1,10,14,10,1.6198476531430706
+"idle, 0.35 cm jitter (false counts)",arm_vw,PM_004,c18,1,0,0,0,1.62
+real pre-exercise period (false counts),arm_vw,PM_004,c18,1,0,1,0,0.14666666666666667
+as recorded (10 fps),leg_abduction,PM_005,c17,1,20,19,19,1.5033333333333334
+faster x1.5,leg_abduction,PM_005,c17,1,20,17,17,1.0022222222222223
+faster x2,leg_abduction,PM_005,c17,1,20,13,13,0.7516666666666667
+smaller range 0.6,leg_abduction,PM_005,c17,1,20,19,19,1.5033333333333334
+smaller range 0.4,leg_abduction,PM_005,c17,1,20,12,8,1.5033333333333334
+low fps 5 (jitter),leg_abduction,PM_005,c17,1,20,19,19,1.5015864223167348
+low fps 3 (jitter),leg_abduction,PM_005,c17,1,20,19,19,1.502435019035511
+noisy landmarks (0.5 cm),leg_abduction,PM_005,c17,1,20,19,19,1.5033333333333334
+"live combo: x1.5, range 0.6, 5 fps, noise",leg_abduction,PM_005,c17,1,20,19,19,1.0020732668952295
+very low fps 1.5 (slow laptop),leg_abduction,PM_005,c17,1,20,18,18,1.4936671143714289
+"idle, 0.35 cm jitter (false counts)",leg_abduction,PM_005,c17,1,0,0,0,1.5033333333333334
+real pre-exercise period (false counts),leg_abduction,PM_005,c17,1,0,0,0,0.06333333333333334
+as recorded (10 fps),leg_abduction,PM_005,c18,1,20,18,18,1.5033333333333334
+faster x1.5,leg_abduction,PM_005,c18,1,20,11,11,1.0022222222222223
+faster x2,leg_abduction,PM_005,c18,1,20,8,8,0.7516666666666667
+smaller range 0.6,leg_abduction,PM_005,c18,1,20,8,8,1.5033333333333334
+smaller range 0.4,leg_abduction,PM_005,c18,1,20,4,2,1.5033333333333334
+low fps 5 (jitter),leg_abduction,PM_005,c18,1,20,13,13,1.5019081110414623
+low fps 3 (jitter),leg_abduction,PM_005,c18,1,20,15,15,1.5023318266886905
+noisy landmarks (0.5 cm),leg_abduction,PM_005,c18,1,20,18,18,1.5033333333333334
+"live combo: x1.5, range 0.6, 5 fps, noise",leg_abduction,PM_005,c18,1,20,6,5,1.000040442114167
+very low fps 1.5 (slow laptop),leg_abduction,PM_005,c18,1,20,13,13,1.4986852647603686
+"idle, 0.35 cm jitter (false counts)",leg_abduction,PM_005,c18,1,0,0,0,1.5033333333333334
+real pre-exercise period (false counts),leg_abduction,PM_005,c18,1,0,0,0,0.06333333333333334
+as recorded (10 fps),leg_abduction,PM_006,c17,1,10,6,6,0.5783333333333334
+faster x1.5,leg_abduction,PM_006,c17,1,10,5,5,0.38555555555555554
+faster x2,leg_abduction,PM_006,c17,1,10,4,4,0.2891666666666667
+smaller range 0.6,leg_abduction,PM_006,c17,1,10,5,5,0.5783333333333334
+smaller range 0.4,leg_abduction,PM_006,c17,1,10,2,2,0.5783333333333334
+low fps 5 (jitter),leg_abduction,PM_006,c17,1,10,6,6,0.5768469762427376
+low fps 3 (jitter),leg_abduction,PM_006,c17,1,10,5,5,0.5738040123849047
+noisy landmarks (0.5 cm),leg_abduction,PM_006,c17,1,10,6,6,0.5783333333333334
+"live combo: x1.5, range 0.6, 5 fps, noise",leg_abduction,PM_006,c17,1,10,5,5,0.38242346646103514
+very low fps 1.5 (slow laptop),leg_abduction,PM_006,c17,1,10,4,4,0.5741221133889038
+"idle, 0.35 cm jitter (false counts)",leg_abduction,PM_006,c17,1,0,0,0,0.5783333333333334
+real pre-exercise period (false counts),leg_abduction,PM_006,c17,1,0,0,0,0.035
+as recorded (10 fps),leg_abduction,PM_006,c18,1,10,10,10,0.5783333333333334
+faster x1.5,leg_abduction,PM_006,c18,1,10,10,10,0.38555555555555554
+faster x2,leg_abduction,PM_006,c18,1,10,5,5,0.2891666666666667
+smaller range 0.6,leg_abduction,PM_006,c18,1,10,9,9,0.5783333333333334
+smaller range 0.4,leg_abduction,PM_006,c18,1,10,1,0,0.5783333333333334
+low fps 5 (jitter),leg_abduction,PM_006,c18,1,10,10,10,0.5766800093967022
+low fps 3 (jitter),leg_abduction,PM_006,c18,1,10,10,10,0.5751413763338593
+noisy landmarks (0.5 cm),leg_abduction,PM_006,c18,1,10,10,10,0.5783333333333334
+"live combo: x1.5, range 0.6, 5 fps, noise",leg_abduction,PM_006,c18,1,10,6,6,0.38524617869065597
+very low fps 1.5 (slow laptop),leg_abduction,PM_006,c18,1,10,10,10,0.5722578946736849
+"idle, 0.35 cm jitter (false counts)",leg_abduction,PM_006,c18,1,0,0,0,0.5783333333333334
+real pre-exercise period (false counts),leg_abduction,PM_006,c18,1,0,0,0,0.035
+as recorded (10 fps),squat,PM_008,c17,1,27,27,27,2.8833333333333333
+faster x1.5,squat,PM_008,c17,1,27,27,27,1.922222222222222
+faster x2,squat,PM_008,c17,1,27,27,27,1.4416666666666667
+smaller range 0.6,squat,PM_008,c17,1,27,27,27,2.8833333333333333
+smaller range 0.4,squat,PM_008,c17,1,27,27,27,2.8833333333333333
+low fps 5 (jitter),squat,PM_008,c17,1,27,27,27,2.8793932273831757
+low fps 3 (jitter),squat,PM_008,c17,1,27,27,27,2.879891352184493
+noisy landmarks (0.5 cm),squat,PM_008,c17,1,27,27,27,2.8833333333333333
+"live combo: x1.5, range 0.6, 5 fps, noise",squat,PM_008,c17,1,27,27,27,1.9216009885328733
+very low fps 1.5 (slow laptop),squat,PM_008,c17,1,27,27,27,2.8709164523161017
+"idle, 0.35 cm jitter (false counts)",squat,PM_008,c17,1,0,0,0,2.8833333333333333
+real pre-exercise period (false counts),squat,PM_008,c17,1,0,0,0,0.04666666666666667
+as recorded (10 fps),squat,PM_008,c18,1,27,27,27,2.8833333333333333
+faster x1.5,squat,PM_008,c18,1,27,27,27,1.922222222222222
+faster x2,squat,PM_008,c18,1,27,27,27,1.4416666666666667
+smaller range 0.6,squat,PM_008,c18,1,27,28,27,2.8833333333333333
+smaller range 0.4,squat,PM_008,c18,1,27,29,27,2.8833333333333333
+low fps 5 (jitter),squat,PM_008,c18,1,27,27,27,2.87987989658464
+low fps 3 (jitter),squat,PM_008,c18,1,27,27,27,2.8815620365051475
+noisy landmarks (0.5 cm),squat,PM_008,c18,1,27,27,27,2.8833333333333333
+"live combo: x1.5, range 0.6, 5 fps, noise",squat,PM_008,c18,1,27,27,27,1.921810869231199
+very low fps 1.5 (slow laptop),squat,PM_008,c18,1,27,27,27,2.880039308727919
+"idle, 0.35 cm jitter (false counts)",squat,PM_008,c18,1,0,0,0,2.8833333333333333
+real pre-exercise period (false counts),squat,PM_008,c18,1,0,0,0,0.04666666666666667
+as recorded (10 fps),pushup_table,PM_010,c17,1,16,24,16,2.26
+faster x1.5,pushup_table,PM_010,c17,1,16,19,16,1.5066666666666666
+faster x2,pushup_table,PM_010,c17,1,16,19,16,1.13
+smaller range 0.6,pushup_table,PM_010,c17,1,16,28,16,2.26
+smaller range 0.4,pushup_table,PM_010,c17,1,16,30,16,2.26
+low fps 5 (jitter),pushup_table,PM_010,c17,1,16,23,16,2.2579874931019046
+low fps 3 (jitter),pushup_table,PM_010,c17,1,16,24,16,2.2587796352677607
+noisy landmarks (0.5 cm),pushup_table,PM_010,c17,1,16,24,16,2.26
+"live combo: x1.5, range 0.6, 5 fps, noise",pushup_table,PM_010,c17,1,16,25,16,1.5037653422354
+very low fps 1.5 (slow laptop),pushup_table,PM_010,c17,1,16,22,16,2.2597506223424726
+"idle, 0.35 cm jitter (false counts)",pushup_table,PM_010,c17,1,0,0,0,2.26
+real pre-exercise period (false counts),pushup_table,PM_010,c17,1,0,2,0,0.11833333333333333
+as recorded (10 fps),pushup_table,PM_010,c18,1,16,23,16,2.26
+faster x1.5,pushup_table,PM_010,c18,1,16,23,16,1.5066666666666666
+faster x2,pushup_table,PM_010,c18,1,16,22,16,1.13
+smaller range 0.6,pushup_table,PM_010,c18,1,16,26,16,2.26
+smaller range 0.4,pushup_table,PM_010,c18,1,16,27,16,2.26
+low fps 5 (jitter),pushup_table,PM_010,c18,1,16,23,16,2.2575799125132483
+low fps 3 (jitter),pushup_table,PM_010,c18,1,16,23,16,2.2547334667763326
+noisy landmarks (0.5 cm),pushup_table,PM_010,c18,1,16,23,16,2.26
+"live combo: x1.5, range 0.6, 5 fps, noise",pushup_table,PM_010,c18,1,16,24,16,1.5032839493146717
+very low fps 1.5 (slow laptop),pushup_table,PM_010,c18,1,16,22,16,2.2513152052261423
+"idle, 0.35 cm jitter (false counts)",pushup_table,PM_010,c18,1,0,0,0,2.26
+real pre-exercise period (false counts),pushup_table,PM_010,c18,1,0,1,0,0.11833333333333333
+as recorded (10 fps),pushup_table,PM_011,c17,2,8,11,8,0.9066666666666666
+faster x1.5,pushup_table,PM_011,c17,2,8,10,8,0.6044444444444445
+faster x2,pushup_table,PM_011,c17,2,8,10,8,0.4533333333333333
+smaller range 0.6,pushup_table,PM_011,c17,2,8,11,8,0.9066666666666666
+smaller range 0.4,pushup_table,PM_011,c17,2,8,13,8,0.9066666666666666
+low fps 5 (jitter),pushup_table,PM_011,c17,2,8,11,8,0.9046742544550483
+low fps 3 (jitter),pushup_table,PM_011,c17,2,8,11,8,0.9025997126104705
+noisy landmarks (0.5 cm),pushup_table,PM_011,c17,2,8,11,8,0.9066666666666666
+"live combo: x1.5, range 0.6, 5 fps, noise",pushup_table,PM_011,c17,2,8,10,8,0.6022367721735307
+very low fps 1.5 (slow laptop),pushup_table,PM_011,c17,2,8,12,8,0.9043038823075868
+"idle, 0.35 cm jitter (false counts)",pushup_table,PM_011,c17,2,0,0,0,0.9066666666666666
+real pre-exercise period (false counts),pushup_table,PM_011,c17,2,0,1,0,0.115
+as recorded (10 fps),pushup_table,PM_011,c18,2,8,10,8,0.9066666666666666
+faster x1.5,pushup_table,PM_011,c18,2,8,10,8,0.6044444444444445
+faster x2,pushup_table,PM_011,c18,2,8,9,8,0.4533333333333333
+smaller range 0.6,pushup_table,PM_011,c18,2,8,10,8,0.9066666666666666
+smaller range 0.4,pushup_table,PM_011,c18,2,8,9,7,0.9066666666666666
+low fps 5 (jitter),pushup_table,PM_011,c18,2,8,10,8,0.9036570642437733
+low fps 3 (jitter),pushup_table,PM_011,c18,2,8,10,8,0.9056515534636527
+noisy landmarks (0.5 cm),pushup_table,PM_011,c18,2,8,10,8,0.9066666666666666
+"live combo: x1.5, range 0.6, 5 fps, noise",pushup_table,PM_011,c18,2,8,8,7,0.6008451313881755
+very low fps 1.5 (slow laptop),pushup_table,PM_011,c18,2,8,10,8,0.8998190087628929
+"idle, 0.35 cm jitter (false counts)",pushup_table,PM_011,c18,2,0,0,0,0.9066666666666666
+real pre-exercise period (false counts),pushup_table,PM_011,c18,2,0,1,0,0.115
+as recorded (10 fps),arm_abduction,PM_012,c17,2,10,10,10,1.3333333333333333
+faster x1.5,arm_abduction,PM_012,c17,2,10,10,10,0.888888888888889
+faster x2,arm_abduction,PM_012,c17,2,10,10,10,0.6666666666666666
+smaller range 0.6,arm_abduction,PM_012,c17,2,10,10,10,1.3333333333333333
+smaller range 0.4,arm_abduction,PM_012,c17,2,10,10,10,1.3333333333333333
+low fps 5 (jitter),arm_abduction,PM_012,c17,2,10,10,10,1.3317621414104945
+low fps 3 (jitter),arm_abduction,PM_012,c17,2,10,10,10,1.3310075055712673
+noisy landmarks (0.5 cm),arm_abduction,PM_012,c17,2,10,10,10,1.3333333333333333
+"live combo: x1.5, range 0.6, 5 fps, noise",arm_abduction,PM_012,c17,2,10,10,10,0.8861344428018685
+very low fps 1.5 (slow laptop),arm_abduction,PM_012,c17,2,10,10,10,1.3277382666066906
+"idle, 0.35 cm jitter (false counts)",arm_abduction,PM_012,c17,2,0,0,0,1.3333333333333333
+real pre-exercise period (false counts),arm_abduction,PM_012,c17,2,0,0,0,0.085
+as recorded (10 fps),arm_abduction,PM_012,c18,2,10,16,9,1.3333333333333333
+faster x1.5,arm_abduction,PM_012,c18,2,10,12,8,0.888888888888889
+faster x2,arm_abduction,PM_012,c18,2,10,11,8,0.6666666666666666
+smaller range 0.6,arm_abduction,PM_012,c18,2,10,14,8,1.3333333333333333
+smaller range 0.4,arm_abduction,PM_012,c18,2,10,13,7,1.3333333333333333
+low fps 5 (jitter),arm_abduction,PM_012,c18,2,10,13,8,1.3320311703601824
+low fps 3 (jitter),arm_abduction,PM_012,c18,2,10,12,8,1.3307847854989865
+noisy landmarks (0.5 cm),arm_abduction,PM_012,c18,2,10,16,9,1.3333333333333333
+"live combo: x1.5, range 0.6, 5 fps, noise",arm_abduction,PM_012,c18,2,10,11,8,0.8863548086670994
+very low fps 1.5 (slow laptop),arm_abduction,PM_012,c18,2,10,13,7,1.3321129733507562
+"idle, 0.35 cm jitter (false counts)",arm_abduction,PM_012,c18,2,0,0,0,1.3333333333333333
+real pre-exercise period (false counts),arm_abduction,PM_012,c18,2,0,1,0,0.085
+as recorded (10 fps),arm_vw,PM_013,c17,2,4,6,4,0.8066666666666666
+faster x1.5,arm_vw,PM_013,c17,2,4,5,4,0.5377777777777778
+faster x2,arm_vw,PM_013,c17,2,4,4,3,0.4033333333333333
+smaller range 0.6,arm_vw,PM_013,c17,2,4,6,4,0.8066666666666666
+smaller range 0.4,arm_vw,PM_013,c17,2,4,5,3,0.8066666666666666
+low fps 5 (jitter),arm_vw,PM_013,c17,2,4,6,4,0.8057313318466116
+low fps 3 (jitter),arm_vw,PM_013,c17,2,4,5,3,0.8028605832494741
+noisy landmarks (0.5 cm),arm_vw,PM_013,c17,2,4,6,4,0.8066666666666666
+"live combo: x1.5, range 0.6, 5 fps, noise",arm_vw,PM_013,c17,2,4,5,3,0.5365304466338605
+very low fps 1.5 (slow laptop),arm_vw,PM_013,c17,2,4,4,3,0.8016474162797755
+"idle, 0.35 cm jitter (false counts)",arm_vw,PM_013,c17,2,0,0,0,0.8066666666666666
+real pre-exercise period (false counts),arm_vw,PM_013,c17,2,0,2,0,0.335
+as recorded (10 fps),arm_vw,PM_013,c18,2,4,9,4,0.8066666666666666
+faster x1.5,arm_vw,PM_013,c18,2,4,8,4,0.5377777777777778
+faster x2,arm_vw,PM_013,c18,2,4,6,3,0.4033333333333333
+smaller range 0.6,arm_vw,PM_013,c18,2,4,8,4,0.8066666666666666
+smaller range 0.4,arm_vw,PM_013,c18,2,4,8,4,0.8066666666666666
+low fps 5 (jitter),arm_vw,PM_013,c18,2,4,7,3,0.8032179176854783
+low fps 3 (jitter),arm_vw,PM_013,c18,2,4,9,3,0.8027784182891836
+noisy landmarks (0.5 cm),arm_vw,PM_013,c18,2,4,9,4,0.8066666666666666
+"live combo: x1.5, range 0.6, 5 fps, noise",arm_vw,PM_013,c18,2,4,7,4,0.5353160410386092
+very low fps 1.5 (slow laptop),arm_vw,PM_013,c18,2,4,9,3,0.7936754406469227
+"idle, 0.35 cm jitter (false counts)",arm_vw,PM_013,c18,2,0,0,0,0.8066666666666666
+real pre-exercise period (false counts),arm_vw,PM_013,c18,2,0,2,0,0.335
+as recorded (10 fps),arm_vw,PM_014,c17,2,21,29,21,2.915
+faster x1.5,arm_vw,PM_014,c17,2,21,28,21,1.9433333333333334
+faster x2,arm_vw,PM_014,c17,2,21,27,21,1.4575
+smaller range 0.6,arm_vw,PM_014,c17,2,21,32,21,2.915
+smaller range 0.4,arm_vw,PM_014,c17,2,21,32,21,2.915
+low fps 5 (jitter),arm_vw,PM_014,c17,2,21,30,21,2.912003978286615
+low fps 3 (jitter),arm_vw,PM_014,c17,2,21,29,21,2.9112426532330122
+noisy landmarks (0.5 cm),arm_vw,PM_014,c17,2,21,30,21,2.915
+"live combo: x1.5, range 0.6, 5 fps, noise",arm_vw,PM_014,c17,2,21,30,21,1.9422581147340416
+very low fps 1.5 (slow laptop),arm_vw,PM_014,c17,2,21,30,21,2.910535737273517
+"idle, 0.35 cm jitter (false counts)",arm_vw,PM_014,c17,2,0,0,0,2.915
+real pre-exercise period (false counts),arm_vw,PM_014,c17,2,0,1,0,0.10166666666666667
+as recorded (10 fps),arm_vw,PM_014,c18,2,21,30,20,2.915
+faster x1.5,arm_vw,PM_014,c18,2,21,29,20,1.9433333333333334
+faster x2,arm_vw,PM_014,c18,2,21,26,19,1.4575
+smaller range 0.6,arm_vw,PM_014,c18,2,21,30,18,2.915
+smaller range 0.4,arm_vw,PM_014,c18,2,21,33,18,2.915
+low fps 5 (jitter),arm_vw,PM_014,c18,2,21,30,20,2.913590383441309
+low fps 3 (jitter),arm_vw,PM_014,c18,2,21,30,19,2.9149415045772376
+noisy landmarks (0.5 cm),arm_vw,PM_014,c18,2,21,29,19,2.915
+"live combo: x1.5, range 0.6, 5 fps, noise",arm_vw,PM_014,c18,2,21,29,18,1.9409621517692004
+very low fps 1.5 (slow laptop),arm_vw,PM_014,c18,2,21,34,19,2.9074710465829425
+"idle, 0.35 cm jitter (false counts)",arm_vw,PM_014,c18,2,0,0,0,2.915
+real pre-exercise period (false counts),arm_vw,PM_014,c18,2,0,1,0,0.10166666666666667
+as recorded (10 fps),arm_abduction,PM_016,c17,2,10,10,10,1.1333333333333333
+faster x1.5,arm_abduction,PM_016,c17,2,10,10,10,0.7555555555555556
+faster x2,arm_abduction,PM_016,c17,2,10,10,10,0.5666666666666667
+smaller range 0.6,arm_abduction,PM_016,c17,2,10,10,10,1.1333333333333333
+smaller range 0.4,arm_abduction,PM_016,c17,2,10,10,10,1.1333333333333333
+low fps 5 (jitter),arm_abduction,PM_016,c17,2,10,10,10,1.1308084215372958
+low fps 3 (jitter),arm_abduction,PM_016,c17,2,10,10,10,1.131837981347994
+noisy landmarks (0.5 cm),arm_abduction,PM_016,c17,2,10,10,10,1.1333333333333333
+"live combo: x1.5, range 0.6, 5 fps, noise",arm_abduction,PM_016,c17,2,10,10,10,0.7524767757323628
+very low fps 1.5 (slow laptop),arm_abduction,PM_016,c17,2,10,10,10,1.1299072362439049
+"idle, 0.35 cm jitter (false counts)",arm_abduction,PM_016,c17,2,0,0,0,1.1333333333333333
+real pre-exercise period (false counts),arm_abduction,PM_016,c17,2,0,0,0,0.06833333333333333
+as recorded (10 fps),arm_abduction,PM_016,c18,2,10,10,10,1.1333333333333333
+faster x1.5,arm_abduction,PM_016,c18,2,10,10,10,0.7555555555555556
+faster x2,arm_abduction,PM_016,c18,2,10,10,10,0.5666666666666667
+smaller range 0.6,arm_abduction,PM_016,c18,2,10,10,10,1.1333333333333333
+smaller range 0.4,arm_abduction,PM_016,c18,2,10,10,10,1.1333333333333333
+low fps 5 (jitter),arm_abduction,PM_016,c18,2,10,10,10,1.1301529936990808
+low fps 3 (jitter),arm_abduction,PM_016,c18,2,10,10,10,1.1324276758380338
+noisy landmarks (0.5 cm),arm_abduction,PM_016,c18,2,10,10,10,1.1333333333333333
+"live combo: x1.5, range 0.6, 5 fps, noise",arm_abduction,PM_016,c18,2,10,10,10,0.7553568665479697
+very low fps 1.5 (slow laptop),arm_abduction,PM_016,c18,2,10,10,10,1.1268705417914249
+"idle, 0.35 cm jitter (false counts)",arm_abduction,PM_016,c18,2,0,0,0,1.1333333333333333
+real pre-exercise period (false counts),arm_abduction,PM_016,c18,2,0,0,0,0.06833333333333333
+as recorded (10 fps),leg_abduction,PM_018,c17,2,10,10,10,0.715
+faster x1.5,leg_abduction,PM_018,c17,2,10,9,9,0.4766666666666667
+faster x2,leg_abduction,PM_018,c17,2,10,7,7,0.3575
+smaller range 0.6,leg_abduction,PM_018,c17,2,10,13,10,0.715
+smaller range 0.4,leg_abduction,PM_018,c17,2,10,9,9,0.715
+low fps 5 (jitter),leg_abduction,PM_018,c17,2,10,10,10,0.7146426746142472
+low fps 3 (jitter),leg_abduction,PM_018,c17,2,10,10,10,0.7111103504314782
+noisy landmarks (0.5 cm),leg_abduction,PM_018,c17,2,10,10,10,0.715
+"live combo: x1.5, range 0.6, 5 fps, noise",leg_abduction,PM_018,c17,2,10,9,9,0.4733134867225196
+very low fps 1.5 (slow laptop),leg_abduction,PM_018,c17,2,10,11,10,0.7083047492878497
+"idle, 0.35 cm jitter (false counts)",leg_abduction,PM_018,c17,2,0,0,0,0.715
+real pre-exercise period (false counts),leg_abduction,PM_018,c17,2,0,0,0,0.035
+as recorded (10 fps),leg_abduction,PM_018,c18,2,10,9,9,0.715
+faster x1.5,leg_abduction,PM_018,c18,2,10,7,7,0.4766666666666667
+faster x2,leg_abduction,PM_018,c18,2,10,5,5,0.3575
+smaller range 0.6,leg_abduction,PM_018,c18,2,10,5,5,0.715
+smaller range 0.4,leg_abduction,PM_018,c18,2,10,0,0,0.715
+low fps 5 (jitter),leg_abduction,PM_018,c18,2,10,9,9,0.712382473510848
+low fps 3 (jitter),leg_abduction,PM_018,c18,2,10,9,9,0.7134629276225586
+noisy landmarks (0.5 cm),leg_abduction,PM_018,c18,2,10,8,8,0.715
+"live combo: x1.5, range 0.6, 5 fps, noise",leg_abduction,PM_018,c18,2,10,2,2,0.47607208028975284
+very low fps 1.5 (slow laptop),leg_abduction,PM_018,c18,2,10,10,9,0.7102852114550884
+"idle, 0.35 cm jitter (false counts)",leg_abduction,PM_018,c18,2,0,0,0,0.715
+real pre-exercise period (false counts),leg_abduction,PM_018,c18,2,0,0,0,0.035
+as recorded (10 fps),leg_abduction,PM_020,c17,2,11,10,10,0.6883333333333334
+faster x1.5,leg_abduction,PM_020,c17,2,11,10,10,0.45888888888888885
+faster x2,leg_abduction,PM_020,c17,2,11,10,10,0.3441666666666667
+smaller range 0.6,leg_abduction,PM_020,c17,2,11,10,10,0.6883333333333334
+smaller range 0.4,leg_abduction,PM_020,c17,2,11,6,6,0.6883333333333334
+low fps 5 (jitter),leg_abduction,PM_020,c17,2,11,10,10,0.6870539235589765
+low fps 3 (jitter),leg_abduction,PM_020,c17,2,11,10,10,0.6857810540980915
+noisy landmarks (0.5 cm),leg_abduction,PM_020,c17,2,11,10,10,0.6883333333333334
+"live combo: x1.5, range 0.6, 5 fps, noise",leg_abduction,PM_020,c17,2,11,9,9,0.45726955940058267
+very low fps 1.5 (slow laptop),leg_abduction,PM_020,c17,2,11,10,10,0.6812555473413006
+"idle, 0.35 cm jitter (false counts)",leg_abduction,PM_020,c17,2,0,0,0,0.6883333333333334
+real pre-exercise period (false counts),leg_abduction,PM_020,c17,2,0,0,0,0.03833333333333333
+as recorded (10 fps),leg_abduction,PM_020,c18,2,11,10,10,0.6883333333333334
+faster x1.5,leg_abduction,PM_020,c18,2,11,10,10,0.45888888888888885
+faster x2,leg_abduction,PM_020,c18,2,11,10,10,0.3441666666666667
+smaller range 0.6,leg_abduction,PM_020,c18,2,11,10,10,0.6883333333333334
+smaller range 0.4,leg_abduction,PM_020,c18,2,11,10,10,0.6883333333333334
+low fps 5 (jitter),leg_abduction,PM_020,c18,2,11,10,10,0.6877692566911594
+low fps 3 (jitter),leg_abduction,PM_020,c18,2,11,10,10,0.6838314188773068
+noisy landmarks (0.5 cm),leg_abduction,PM_020,c18,2,11,10,10,0.6883333333333334
+"live combo: x1.5, range 0.6, 5 fps, noise",leg_abduction,PM_020,c18,2,11,10,10,0.4583459654152768
+very low fps 1.5 (slow laptop),leg_abduction,PM_020,c18,2,11,10,10,0.6880630432567927
+"idle, 0.35 cm jitter (false counts)",leg_abduction,PM_020,c18,2,0,0,0,0.6883333333333334
+real pre-exercise period (false counts),leg_abduction,PM_020,c18,2,0,0,0,0.03833333333333333
+as recorded (10 fps),lunge,PM_021,c17,2,20,20,20,1.58
+faster x1.5,lunge,PM_021,c17,2,20,20,20,1.0533333333333332
+faster x2,lunge,PM_021,c17,2,20,20,20,0.79
+smaller range 0.6,lunge,PM_021,c17,2,20,20,20,1.58
+smaller range 0.4,lunge,PM_021,c17,2,20,20,20,1.58
+low fps 5 (jitter),lunge,PM_021,c17,2,20,20,20,1.5775599156575477
+low fps 3 (jitter),lunge,PM_021,c17,2,20,20,20,1.577427894728493
+noisy landmarks (0.5 cm),lunge,PM_021,c17,2,20,20,20,1.58
+"live combo: x1.5, range 0.6, 5 fps, noise",lunge,PM_021,c17,2,20,20,20,1.0501521649618062
+very low fps 1.5 (slow laptop),lunge,PM_021,c17,2,20,20,20,1.5745933700956423
+"idle, 0.35 cm jitter (false counts)",lunge,PM_021,c17,2,0,0,0,1.58
+real pre-exercise period (false counts),lunge,PM_021,c17,2,0,0,0,0.06833333333333333
+as recorded (10 fps),lunge,PM_021,c18,2,20,20,20,1.58
+faster x1.5,lunge,PM_021,c18,2,20,20,20,1.0533333333333332
+faster x2,lunge,PM_021,c18,2,20,20,20,0.79
+smaller range 0.6,lunge,PM_021,c18,2,20,20,20,1.58
+smaller range 0.4,lunge,PM_021,c18,2,20,21,20,1.58
+low fps 5 (jitter),lunge,PM_021,c18,2,20,20,20,1.577005067074427
+low fps 3 (jitter),lunge,PM_021,c18,2,20,20,20,1.5775031871538368
+noisy landmarks (0.5 cm),lunge,PM_021,c18,2,20,20,20,1.58
+"live combo: x1.5, range 0.6, 5 fps, noise",lunge,PM_021,c18,2,20,20,20,1.0519468736849211
+very low fps 1.5 (slow laptop),lunge,PM_021,c18,2,20,20,20,1.5716754923448837
+"idle, 0.35 cm jitter (false counts)",lunge,PM_021,c18,2,0,0,0,1.58
+real pre-exercise period (false counts),lunge,PM_021,c18,2,0,0,0,0.06833333333333333
+as recorded (10 fps),squat,PM_022,c17,2,22,22,22,1.53
+faster x1.5,squat,PM_022,c17,2,22,22,22,1.02
+faster x2,squat,PM_022,c17,2,22,22,22,0.765
+smaller range 0.6,squat,PM_022,c17,2,22,24,22,1.53
+smaller range 0.4,squat,PM_022,c17,2,22,24,22,1.53
+low fps 5 (jitter),squat,PM_022,c17,2,22,22,22,1.5287561003185897
+low fps 3 (jitter),squat,PM_022,c17,2,22,22,22,1.524708316940146
+noisy landmarks (0.5 cm),squat,PM_022,c17,2,22,22,22,1.53
+"live combo: x1.5, range 0.6, 5 fps, noise",squat,PM_022,c17,2,22,22,22,1.018350362149655
+very low fps 1.5 (slow laptop),squat,PM_022,c17,2,22,23,22,1.5241928291462554
+"idle, 0.35 cm jitter (false counts)",squat,PM_022,c17,2,0,0,0,1.53
+real pre-exercise period (false counts),squat,PM_022,c17,2,0,0,0,0.035
+as recorded (10 fps),squat,PM_022,c18,2,22,22,22,1.53
+faster x1.5,squat,PM_022,c18,2,22,22,22,1.02
+faster x2,squat,PM_022,c18,2,22,22,22,0.765
+smaller range 0.6,squat,PM_022,c18,2,22,23,22,1.53
+smaller range 0.4,squat,PM_022,c18,2,22,24,22,1.53
+low fps 5 (jitter),squat,PM_022,c18,2,22,22,22,1.5274251146288211
+low fps 3 (jitter),squat,PM_022,c18,2,22,22,22,1.5269881533188645
+noisy landmarks (0.5 cm),squat,PM_022,c18,2,22,22,22,1.53
+"live combo: x1.5, range 0.6, 5 fps, noise",squat,PM_022,c18,2,22,22,22,1.016701985408756
+very low fps 1.5 (slow laptop),squat,PM_022,c18,2,22,23,22,1.521138254673647
+"idle, 0.35 cm jitter (false counts)",squat,PM_022,c18,2,0,0,0,1.53
+real pre-exercise period (false counts),squat,PM_022,c18,2,0,0,0,0.035
+as recorded (10 fps),arm_abduction,PM_023,c17,3,10,10,10,0.9483333333333334
+faster x1.5,arm_abduction,PM_023,c17,3,10,10,10,0.6322222222222222
+faster x2,arm_abduction,PM_023,c17,3,10,10,10,0.4741666666666667
+smaller range 0.6,arm_abduction,PM_023,c17,3,10,10,10,0.9483333333333334
+smaller range 0.4,arm_abduction,PM_023,c17,3,10,10,10,0.9483333333333334
+low fps 5 (jitter),arm_abduction,PM_023,c17,3,10,10,10,0.9452173261339072
+low fps 3 (jitter),arm_abduction,PM_023,c17,3,10,10,10,0.9420623419338975
+noisy landmarks (0.5 cm),arm_abduction,PM_023,c17,3,10,10,10,0.9483333333333334
+"live combo: x1.5, range 0.6, 5 fps, noise",arm_abduction,PM_023,c17,3,10,10,10,0.6314042598582196
+very low fps 1.5 (slow laptop),arm_abduction,PM_023,c17,3,10,10,10,0.9480474859788239
+"idle, 0.35 cm jitter (false counts)",arm_abduction,PM_023,c17,3,0,0,0,0.9483333333333334
+real pre-exercise period (false counts),arm_abduction,PM_023,c17,3,0,0,0,0.01
+as recorded (10 fps),arm_abduction,PM_023,c18,3,10,10,10,0.9483333333333334
+faster x1.5,arm_abduction,PM_023,c18,3,10,9,9,0.6322222222222222
+faster x2,arm_abduction,PM_023,c18,3,10,9,9,0.4741666666666667
+smaller range 0.6,arm_abduction,PM_023,c18,3,10,10,9,0.9483333333333334
+smaller range 0.4,arm_abduction,PM_023,c18,3,10,8,7,0.9483333333333334
+low fps 5 (jitter),arm_abduction,PM_023,c18,3,10,10,10,0.9450460783919369
+low fps 3 (jitter),arm_abduction,PM_023,c18,3,10,9,9,0.9466980595190773
+noisy landmarks (0.5 cm),arm_abduction,PM_023,c18,3,10,12,10,0.9483333333333334
+"live combo: x1.5, range 0.6, 5 fps, noise",arm_abduction,PM_023,c18,3,10,8,8,0.6321335351678807
+very low fps 1.5 (slow laptop),arm_abduction,PM_023,c18,3,10,10,10,0.9442213501052802
+"idle, 0.35 cm jitter (false counts)",arm_abduction,PM_023,c18,3,0,0,0,0.9483333333333334
+real pre-exercise period (false counts),arm_abduction,PM_023,c18,3,0,0,0,0.01
+as recorded (10 fps),arm_abduction,PM_024,c17,3,10,10,10,1.1683333333333332
+faster x1.5,arm_abduction,PM_024,c17,3,10,10,10,0.778888888888889
+faster x2,arm_abduction,PM_024,c17,3,10,10,10,0.5841666666666666
+smaller range 0.6,arm_abduction,PM_024,c17,3,10,10,10,1.1683333333333332
+smaller range 0.4,arm_abduction,PM_024,c17,3,10,10,10,1.1683333333333332
+low fps 5 (jitter),arm_abduction,PM_024,c17,3,10,10,10,1.1670095563389744
+low fps 3 (jitter),arm_abduction,PM_024,c17,3,10,10,10,1.1636928632683239
+noisy landmarks (0.5 cm),arm_abduction,PM_024,c17,3,10,10,10,1.1683333333333332
+"live combo: x1.5, range 0.6, 5 fps, noise",arm_abduction,PM_024,c17,3,10,10,10,0.775781861737593
+very low fps 1.5 (slow laptop),arm_abduction,PM_024,c17,3,10,10,10,1.1680387577739932
+"idle, 0.35 cm jitter (false counts)",arm_abduction,PM_024,c17,3,0,0,0,1.1683333333333332
+real pre-exercise period (false counts),arm_abduction,PM_024,c17,3,0,0,0,0.10166666666666667
+as recorded (10 fps),arm_abduction,PM_024,c18,3,10,10,10,1.1683333333333332
+faster x1.5,arm_abduction,PM_024,c18,3,10,10,10,0.778888888888889
+faster x2,arm_abduction,PM_024,c18,3,10,10,10,0.5841666666666666
+smaller range 0.6,arm_abduction,PM_024,c18,3,10,10,10,1.1683333333333332
+smaller range 0.4,arm_abduction,PM_024,c18,3,10,10,10,1.1683333333333332
+low fps 5 (jitter),arm_abduction,PM_024,c18,3,10,10,10,1.1664774542290428
+low fps 3 (jitter),arm_abduction,PM_024,c18,3,10,10,10,1.1670951072570146
+noisy landmarks (0.5 cm),arm_abduction,PM_024,c18,3,10,10,10,1.1683333333333332
+"live combo: x1.5, range 0.6, 5 fps, noise",arm_abduction,PM_024,c18,3,10,11,10,0.7778419291058748
+very low fps 1.5 (slow laptop),arm_abduction,PM_024,c18,3,10,10,10,1.167577273692273
+"idle, 0.35 cm jitter (false counts)",arm_abduction,PM_024,c18,3,0,0,0,1.1683333333333332
+real pre-exercise period (false counts),arm_abduction,PM_024,c18,3,0,0,0,0.10166666666666667
+as recorded (10 fps),arm_vw,PM_025,c17,3,12,13,12,1.4433333333333334
+faster x1.5,arm_vw,PM_025,c17,3,12,13,12,0.9622222222222223
+faster x2,arm_vw,PM_025,c17,3,12,13,12,0.7216666666666667
+smaller range 0.6,arm_vw,PM_025,c17,3,12,13,12,1.4433333333333334
+smaller range 0.4,arm_vw,PM_025,c17,3,12,14,12,1.4433333333333334
+low fps 5 (jitter),arm_vw,PM_025,c17,3,12,13,12,1.4405693149233152
+low fps 3 (jitter),arm_vw,PM_025,c17,3,12,13,12,1.4408781398200163
+noisy landmarks (0.5 cm),arm_vw,PM_025,c17,3,12,13,12,1.4433333333333334
+"live combo: x1.5, range 0.6, 5 fps, noise",arm_vw,PM_025,c17,3,12,13,12,0.9608925353168553
+very low fps 1.5 (slow laptop),arm_vw,PM_025,c17,3,12,13,12,1.4426327052358576
+"idle, 0.35 cm jitter (false counts)",arm_vw,PM_025,c17,3,0,0,0,1.4433333333333334
+real pre-exercise period (false counts),arm_vw,PM_025,c17,3,0,1,0,0.12333333333333334
+as recorded (10 fps),arm_vw,PM_025,c18,3,12,12,11,1.4433333333333334
+faster x1.5,arm_vw,PM_025,c18,3,12,12,11,0.9622222222222223
+faster x2,arm_vw,PM_025,c18,3,12,12,11,0.7216666666666667
+smaller range 0.6,arm_vw,PM_025,c18,3,12,11,11,1.4433333333333334
+smaller range 0.4,arm_vw,PM_025,c18,3,12,10,10,1.4433333333333334
+low fps 5 (jitter),arm_vw,PM_025,c18,3,12,12,11,1.4403397892303749
+low fps 3 (jitter),arm_vw,PM_025,c18,3,12,12,11,1.437611607078836
+noisy landmarks (0.5 cm),arm_vw,PM_025,c18,3,12,12,11,1.4433333333333334
+"live combo: x1.5, range 0.6, 5 fps, noise",arm_vw,PM_025,c18,3,12,4,4,0.9597329843434584
+very low fps 1.5 (slow laptop),arm_vw,PM_025,c18,3,12,11,10,1.4369902952129896
+"idle, 0.35 cm jitter (false counts)",arm_vw,PM_025,c18,3,0,0,0,1.4433333333333334
+real pre-exercise period (false counts),arm_vw,PM_025,c18,3,0,0,0,0.12333333333333334
+as recorded (10 fps),arm_vw,PM_026,c17,3,10,13,10,1.27
+faster x1.5,arm_vw,PM_026,c17,3,10,13,10,0.8466666666666667
+faster x2,arm_vw,PM_026,c17,3,10,13,10,0.635
+smaller range 0.6,arm_vw,PM_026,c17,3,10,14,10,1.27
+smaller range 0.4,arm_vw,PM_026,c17,3,10,8,5,1.27
+low fps 5 (jitter),arm_vw,PM_026,c17,3,10,14,10,1.2698438294838403
+low fps 3 (jitter),arm_vw,PM_026,c17,3,10,13,10,1.264195874878588
+noisy landmarks (0.5 cm),arm_vw,PM_026,c17,3,10,13,10,1.27
+"live combo: x1.5, range 0.6, 5 fps, noise",arm_vw,PM_026,c17,3,10,14,10,0.8449990877984532
+very low fps 1.5 (slow laptop),arm_vw,PM_026,c17,3,10,13,10,1.2645125788019258
+"idle, 0.35 cm jitter (false counts)",arm_vw,PM_026,c17,3,0,0,0,1.27
+real pre-exercise period (false counts),arm_vw,PM_026,c17,3,0,2,0,0.4066666666666667
+as recorded (10 fps),arm_vw,PM_026,c18,3,10,13,10,1.27
+faster x1.5,arm_vw,PM_026,c18,3,10,13,10,0.8466666666666667
+faster x2,arm_vw,PM_026,c18,3,10,13,10,0.635
+smaller range 0.6,arm_vw,PM_026,c18,3,10,14,10,1.27
+smaller range 0.4,arm_vw,PM_026,c18,3,10,14,10,1.27
+low fps 5 (jitter),arm_vw,PM_026,c18,3,10,13,10,1.2661236510581282
+low fps 3 (jitter),arm_vw,PM_026,c18,3,10,14,10,1.264630341109154
+noisy landmarks (0.5 cm),arm_vw,PM_026,c18,3,10,13,10,1.27
+"live combo: x1.5, range 0.6, 5 fps, noise",arm_vw,PM_026,c18,3,10,13,10,0.8442996627990567
+very low fps 1.5 (slow laptop),arm_vw,PM_026,c18,3,10,14,10,1.258484036915906
+"idle, 0.35 cm jitter (false counts)",arm_vw,PM_026,c18,3,0,0,0,1.27
+real pre-exercise period (false counts),arm_vw,PM_026,c18,3,0,2,0,0.4066666666666667
+as recorded (10 fps),leg_abduction,PM_027,c17,3,27,29,26,2.28
+faster x1.5,leg_abduction,PM_027,c17,3,27,25,25,1.52
+faster x2,leg_abduction,PM_027,c17,3,27,21,21,1.14
+smaller range 0.6,leg_abduction,PM_027,c17,3,27,40,23,2.28
+smaller range 0.4,leg_abduction,PM_027,c17,3,27,30,24,2.28
+low fps 5 (jitter),leg_abduction,PM_027,c17,3,27,29,26,2.2781856929487208
+low fps 3 (jitter),leg_abduction,PM_027,c17,3,27,27,25,2.2766257082092354
+noisy landmarks (0.5 cm),leg_abduction,PM_027,c17,3,27,28,26,2.28
+"live combo: x1.5, range 0.6, 5 fps, noise",leg_abduction,PM_027,c17,3,27,24,17,1.5168190636203405
+very low fps 1.5 (slow laptop),leg_abduction,PM_027,c17,3,27,29,25,2.274507126263321
+"idle, 0.35 cm jitter (false counts)",leg_abduction,PM_027,c17,3,0,0,0,2.28
+real pre-exercise period (false counts),leg_abduction,PM_027,c17,3,0,0,0,0.13
+as recorded (10 fps),leg_abduction,PM_027,c18,3,27,17,15,2.28
+faster x1.5,leg_abduction,PM_027,c18,3,27,15,13,1.52
+faster x2,leg_abduction,PM_027,c18,3,27,15,13,1.14
+smaller range 0.6,leg_abduction,PM_027,c18,3,27,17,14,2.28
+smaller range 0.4,leg_abduction,PM_027,c18,3,27,13,10,2.28
+low fps 5 (jitter),leg_abduction,PM_027,c18,3,27,18,15,2.27925006866304
+low fps 3 (jitter),leg_abduction,PM_027,c18,3,27,17,14,2.2741084623594943
+noisy landmarks (0.5 cm),leg_abduction,PM_027,c18,3,27,17,15,2.28
+"live combo: x1.5, range 0.6, 5 fps, noise",leg_abduction,PM_027,c18,3,27,17,14,1.5196830335886136
+very low fps 1.5 (slow laptop),leg_abduction,PM_027,c18,3,27,16,14,2.2743914956466535
+"idle, 0.35 cm jitter (false counts)",leg_abduction,PM_027,c18,3,0,0,0,2.28
+real pre-exercise period (false counts),leg_abduction,PM_027,c18,3,0,0,0,0.13
+as recorded (10 fps),lunge,PM_028,c17,3,21,22,21,2.02
+faster x1.5,lunge,PM_028,c17,3,21,22,21,1.3466666666666667
+faster x2,lunge,PM_028,c17,3,21,21,21,1.01
+smaller range 0.6,lunge,PM_028,c17,3,21,22,21,2.02
+smaller range 0.4,lunge,PM_028,c17,3,21,22,21,2.02
+low fps 5 (jitter),lunge,PM_028,c17,3,21,22,21,2.0192421837802934
+low fps 3 (jitter),lunge,PM_028,c17,3,21,22,21,2.0163437952661267
+noisy landmarks (0.5 cm),lunge,PM_028,c17,3,21,21,21,2.02
+"live combo: x1.5, range 0.6, 5 fps, noise",lunge,PM_028,c17,3,21,21,21,1.345259607752738
+very low fps 1.5 (slow laptop),lunge,PM_028,c17,3,21,22,21,2.0141533020603206
+"idle, 0.35 cm jitter (false counts)",lunge,PM_028,c17,3,0,0,0,2.02
+real pre-exercise period (false counts),lunge,PM_028,c17,3,0,1,0,0.08166666666666667
+as recorded (10 fps),lunge,PM_028,c18,3,21,21,21,2.02
+faster x1.5,lunge,PM_028,c18,3,21,21,21,1.3466666666666667
+faster x2,lunge,PM_028,c18,3,21,21,21,1.01
+smaller range 0.6,lunge,PM_028,c18,3,21,21,21,2.02
+smaller range 0.4,lunge,PM_028,c18,3,21,21,21,2.02
+low fps 5 (jitter),lunge,PM_028,c18,3,21,21,21,2.0191790159956216
+low fps 3 (jitter),lunge,PM_028,c18,3,21,21,21,2.019984343398551
+noisy landmarks (0.5 cm),lunge,PM_028,c18,3,21,21,21,2.02
+"live combo: x1.5, range 0.6, 5 fps, noise",lunge,PM_028,c18,3,21,20,20,1.344696896420052
+very low fps 1.5 (slow laptop),lunge,PM_028,c18,3,21,21,21,2.0120882108954357
+"idle, 0.35 cm jitter (false counts)",lunge,PM_028,c18,3,0,0,0,2.02
+real pre-exercise period (false counts),lunge,PM_028,c18,3,0,0,0,0.08166666666666667
+as recorded (10 fps),squat,PM_029,c17,3,20,20,20,1.715
+faster x1.5,squat,PM_029,c17,3,20,20,20,1.1433333333333333
+faster x2,squat,PM_029,c17,3,20,18,18,0.8575
+smaller range 0.6,squat,PM_029,c17,3,20,20,20,1.715
+smaller range 0.4,squat,PM_029,c17,3,20,20,20,1.715
+low fps 5 (jitter),squat,PM_029,c17,3,20,20,20,1.7119311631912981
+low fps 3 (jitter),squat,PM_029,c17,3,20,20,20,1.7100625851558902
+noisy landmarks (0.5 cm),squat,PM_029,c17,3,20,20,20,1.715
+"live combo: x1.5, range 0.6, 5 fps, noise",squat,PM_029,c17,3,20,20,20,1.1395023639335304
+very low fps 1.5 (slow laptop),squat,PM_029,c17,3,20,20,20,1.7129566602648163
+"idle, 0.35 cm jitter (false counts)",squat,PM_029,c17,3,0,0,0,1.715
+real pre-exercise period (false counts),squat,PM_029,c17,3,0,0,0,0.03
+as recorded (10 fps),squat,PM_029,c18,3,20,20,20,1.715
+faster x1.5,squat,PM_029,c18,3,20,20,20,1.1433333333333333
+faster x2,squat,PM_029,c18,3,20,20,20,0.8575
+smaller range 0.6,squat,PM_029,c18,3,20,20,20,1.715
+smaller range 0.4,squat,PM_029,c18,3,20,20,20,1.715
+low fps 5 (jitter),squat,PM_029,c18,3,20,20,20,1.713903142410909
+low fps 3 (jitter),squat,PM_029,c18,3,20,20,20,1.713485484115541
+noisy landmarks (0.5 cm),squat,PM_029,c18,3,20,20,20,1.715
+"live combo: x1.5, range 0.6, 5 fps, noise",squat,PM_029,c18,3,20,20,20,1.1417496582740547
+very low fps 1.5 (slow laptop),squat,PM_029,c18,3,20,20,20,1.7123166126607607
+"idle, 0.35 cm jitter (false counts)",squat,PM_029,c18,3,0,0,0,1.715
+real pre-exercise period (false counts),squat,PM_029,c18,3,0,0,0,0.03
+as recorded (10 fps),pushup_table,PM_030,c17,3,13,14,13,1.2133333333333334
+faster x1.5,pushup_table,PM_030,c17,3,13,14,13,0.8088888888888889
+faster x2,pushup_table,PM_030,c17,3,13,14,13,0.6066666666666667
+smaller range 0.6,pushup_table,PM_030,c17,3,13,16,13,1.2133333333333334
+smaller range 0.4,pushup_table,PM_030,c17,3,13,16,13,1.2133333333333334
+low fps 5 (jitter),pushup_table,PM_030,c17,3,13,14,13,1.2110951280072093
+low fps 3 (jitter),pushup_table,PM_030,c17,3,13,14,13,1.2079528332817275
+noisy landmarks (0.5 cm),pushup_table,PM_030,c17,3,13,14,13,1.2133333333333334
+"live combo: x1.5, range 0.6, 5 fps, noise",pushup_table,PM_030,c17,3,13,14,13,0.8086322457952866
+very low fps 1.5 (slow laptop),pushup_table,PM_030,c17,3,13,14,13,1.2077502572846435
+"idle, 0.35 cm jitter (false counts)",pushup_table,PM_030,c17,3,0,0,0,1.2133333333333334
+real pre-exercise period (false counts),pushup_table,PM_030,c17,3,0,1,0,0.10666666666666667
+as recorded (10 fps),pushup_table,PM_030,c18,3,13,15,13,1.2133333333333334
+faster x1.5,pushup_table,PM_030,c18,3,13,13,13,0.8088888888888889
+faster x2,pushup_table,PM_030,c18,3,13,13,13,0.6066666666666667
+smaller range 0.6,pushup_table,PM_030,c18,3,13,12,11,1.2133333333333334
+smaller range 0.4,pushup_table,PM_030,c18,3,13,9,7,1.2133333333333334
+low fps 5 (jitter),pushup_table,PM_030,c18,3,13,15,13,1.212968709563685
+low fps 3 (jitter),pushup_table,PM_030,c18,3,13,15,13,1.2099152172416172
+noisy landmarks (0.5 cm),pushup_table,PM_030,c18,3,13,15,13,1.2133333333333334
+"live combo: x1.5, range 0.6, 5 fps, noise",pushup_table,PM_030,c18,3,13,8,8,0.8084349478322649
+very low fps 1.5 (slow laptop),pushup_table,PM_030,c18,3,13,14,13,1.2036829432309972
+"idle, 0.35 cm jitter (false counts)",pushup_table,PM_030,c18,3,0,3,0,1.2133333333333334
+real pre-exercise period (false counts),pushup_table,PM_030,c18,3,0,1,0,0.10666666666666667
+as recorded (10 fps),pushup_table,PM_031,c17,4,10,12,10,0.9066666666666666
+faster x1.5,pushup_table,PM_031,c17,4,10,12,10,0.6044444444444445
+faster x2,pushup_table,PM_031,c17,4,10,10,10,0.4533333333333333
+smaller range 0.6,pushup_table,PM_031,c17,4,10,12,10,0.9066666666666666
+smaller range 0.4,pushup_table,PM_031,c17,4,10,14,10,0.9066666666666666
+low fps 5 (jitter),pushup_table,PM_031,c17,4,10,12,10,0.9044908100743915
+low fps 3 (jitter),pushup_table,PM_031,c17,4,10,12,10,0.9019558521698992
+noisy landmarks (0.5 cm),pushup_table,PM_031,c17,4,10,12,10,0.9066666666666666
+"live combo: x1.5, range 0.6, 5 fps, noise",pushup_table,PM_031,c17,4,10,11,10,0.6031040248476185
+very low fps 1.5 (slow laptop),pushup_table,PM_031,c17,4,10,12,10,0.9034964915382565
+"idle, 0.35 cm jitter (false counts)",pushup_table,PM_031,c17,4,0,0,0,0.9066666666666666
+real pre-exercise period (false counts),pushup_table,PM_031,c17,4,0,1,0,0.11333333333333333
+as recorded (10 fps),pushup_table,PM_031,c18,4,10,14,10,0.9066666666666666
+faster x1.5,pushup_table,PM_031,c18,4,10,10,10,0.6044444444444445
+faster x2,pushup_table,PM_031,c18,4,10,10,10,0.4533333333333333
+smaller range 0.6,pushup_table,PM_031,c18,4,10,12,10,0.9066666666666666
+smaller range 0.4,pushup_table,PM_031,c18,4,10,12,10,0.9066666666666666
+low fps 5 (jitter),pushup_table,PM_031,c18,4,10,13,10,0.9041289058033055
+low fps 3 (jitter),pushup_table,PM_031,c18,4,10,13,10,0.9011501225400859
+noisy landmarks (0.5 cm),pushup_table,PM_031,c18,4,10,15,10,0.9066666666666666
+"live combo: x1.5, range 0.6, 5 fps, noise",pushup_table,PM_031,c18,4,10,11,10,0.601943088451995
+very low fps 1.5 (slow laptop),pushup_table,PM_031,c18,4,10,11,10,0.9063110770129204
+"idle, 0.35 cm jitter (false counts)",pushup_table,PM_031,c18,4,0,0,0,0.9066666666666666
+real pre-exercise period (false counts),pushup_table,PM_031,c18,4,0,0,0,0.11333333333333333
+as recorded (10 fps),arm_abduction,PM_032,c17,4,21,22,21,1.6383333333333334
+faster x1.5,arm_abduction,PM_032,c17,4,21,22,21,1.0922222222222222
+faster x2,arm_abduction,PM_032,c17,4,21,22,21,0.8191666666666667
+smaller range 0.6,arm_abduction,PM_032,c17,4,21,22,21,1.6383333333333334
+smaller range 0.4,arm_abduction,PM_032,c17,4,21,21,20,1.6383333333333334
+low fps 5 (jitter),arm_abduction,PM_032,c17,4,21,22,21,1.6375710491694297
+low fps 3 (jitter),arm_abduction,PM_032,c17,4,21,22,21,1.6339080366065304
+noisy landmarks (0.5 cm),arm_abduction,PM_032,c17,4,21,22,21,1.6383333333333334
+"live combo: x1.5, range 0.6, 5 fps, noise",arm_abduction,PM_032,c17,4,21,21,20,1.0902184904818126
+very low fps 1.5 (slow laptop),arm_abduction,PM_032,c17,4,21,22,21,1.6368207483145085
+"idle, 0.35 cm jitter (false counts)",arm_abduction,PM_032,c17,4,0,0,0,1.6383333333333334
+real pre-exercise period (false counts),arm_abduction,PM_032,c17,4,0,0,0,0.04
+as recorded (10 fps),arm_abduction,PM_032,c18,4,21,20,17,1.6383333333333334
+faster x1.5,arm_abduction,PM_032,c18,4,21,18,17,1.0922222222222222
+faster x2,arm_abduction,PM_032,c18,4,21,17,16,0.8191666666666667
+smaller range 0.6,arm_abduction,PM_032,c18,4,21,20,17,1.6383333333333334
+smaller range 0.4,arm_abduction,PM_032,c18,4,21,20,17,1.6383333333333334
+low fps 5 (jitter),arm_abduction,PM_032,c18,4,21,19,17,1.6349835732288815
+low fps 3 (jitter),arm_abduction,PM_032,c18,4,21,19,17,1.6370028327575379
+noisy landmarks (0.5 cm),arm_abduction,PM_032,c18,4,21,20,17,1.6383333333333334
+"live combo: x1.5, range 0.6, 5 fps, noise",arm_abduction,PM_032,c18,4,21,18,17,1.0908041606570598
+very low fps 1.5 (slow laptop),arm_abduction,PM_032,c18,4,21,18,17,1.6356364103994772
+"idle, 0.35 cm jitter (false counts)",arm_abduction,PM_032,c18,4,0,0,0,1.6383333333333334
+real pre-exercise period (false counts),arm_abduction,PM_032,c18,4,0,2,0,0.04
+as recorded (10 fps),arm_vw,PM_033,c17,4,23,27,23,2.151666666666667
+faster x1.5,arm_vw,PM_033,c17,4,23,27,23,1.4344444444444446
+faster x2,arm_vw,PM_033,c17,4,23,27,23,1.0758333333333334
+smaller range 0.6,arm_vw,PM_033,c17,4,23,28,23,2.151666666666667
+smaller range 0.4,arm_vw,PM_033,c17,4,23,28,23,2.151666666666667
+low fps 5 (jitter),arm_vw,PM_033,c17,4,23,28,23,2.1499090896572057
+low fps 3 (jitter),arm_vw,PM_033,c17,4,23,28,23,2.1471864372332736
+noisy landmarks (0.5 cm),arm_vw,PM_033,c17,4,23,27,23,2.151666666666667
+"live combo: x1.5, range 0.6, 5 fps, noise",arm_vw,PM_033,c17,4,23,28,23,1.4344026822373064
+very low fps 1.5 (slow laptop),arm_vw,PM_033,c17,4,23,28,23,2.144879170228011
+"idle, 0.35 cm jitter (false counts)",arm_vw,PM_033,c17,4,0,0,0,2.151666666666667
+real pre-exercise period (false counts),arm_vw,PM_033,c17,4,0,1,0,0.10166666666666667
+as recorded (10 fps),arm_vw,PM_033,c18,4,23,28,21,2.151666666666667
+faster x1.5,arm_vw,PM_033,c18,4,23,24,20,1.4344444444444446
+faster x2,arm_vw,PM_033,c18,4,23,23,20,1.0758333333333334
+smaller range 0.6,arm_vw,PM_033,c18,4,23,24,19,2.151666666666667
+smaller range 0.4,arm_vw,PM_033,c18,4,23,24,19,2.151666666666667
+low fps 5 (jitter),arm_vw,PM_033,c18,4,23,28,22,2.148644821802821
+low fps 3 (jitter),arm_vw,PM_033,c18,4,23,28,22,2.149175198565575
+noisy landmarks (0.5 cm),arm_vw,PM_033,c18,4,23,29,22,2.151666666666667
+"live combo: x1.5, range 0.6, 5 fps, noise",arm_vw,PM_033,c18,4,23,23,20,1.4334659689162166
+very low fps 1.5 (slow laptop),arm_vw,PM_033,c18,4,23,25,20,2.150728849952514
+"idle, 0.35 cm jitter (false counts)",arm_vw,PM_033,c18,4,0,0,0,2.151666666666667
+real pre-exercise period (false counts),arm_vw,PM_033,c18,4,0,0,0,0.10166666666666667
+as recorded (10 fps),leg_abduction,PM_034,c17,4,10,10,10,0.615
+faster x1.5,leg_abduction,PM_034,c17,4,10,10,10,0.41
+faster x2,leg_abduction,PM_034,c17,4,10,9,9,0.3075
+smaller range 0.6,leg_abduction,PM_034,c17,4,10,10,10,0.615
+smaller range 0.4,leg_abduction,PM_034,c17,4,10,7,7,0.615
+low fps 5 (jitter),leg_abduction,PM_034,c17,4,10,10,10,0.6148775849944346
+low fps 3 (jitter),leg_abduction,PM_034,c17,4,10,10,10,0.6114348169237318
+noisy landmarks (0.5 cm),leg_abduction,PM_034,c17,4,10,10,10,0.615
+"live combo: x1.5, range 0.6, 5 fps, noise",leg_abduction,PM_034,c17,4,10,10,10,0.40815861215711885
+very low fps 1.5 (slow laptop),leg_abduction,PM_034,c17,4,10,10,10,0.6126937468993146
+"idle, 0.35 cm jitter (false counts)",leg_abduction,PM_034,c17,4,0,0,0,0.615
+real pre-exercise period (false counts),leg_abduction,PM_034,c17,4,0,0,0,0.03833333333333333
+as recorded (10 fps),leg_abduction,PM_034,c18,4,10,6,6,0.615
+faster x1.5,leg_abduction,PM_034,c18,4,10,5,5,0.41
+faster x2,leg_abduction,PM_034,c18,4,10,5,5,0.3075
+smaller range 0.6,leg_abduction,PM_034,c18,4,10,4,4,0.615
+smaller range 0.4,leg_abduction,PM_034,c18,4,10,2,2,0.615
+low fps 5 (jitter),leg_abduction,PM_034,c18,4,10,6,6,0.6128043712666378
+low fps 3 (jitter),leg_abduction,PM_034,c18,4,10,6,6,0.6119313414597312
+noisy landmarks (0.5 cm),leg_abduction,PM_034,c18,4,10,6,6,0.615
+"live combo: x1.5, range 0.6, 5 fps, noise",leg_abduction,PM_034,c18,4,10,3,3,0.40682380830030174
+very low fps 1.5 (slow laptop),leg_abduction,PM_034,c18,4,10,5,5,0.6068538936564116
+"idle, 0.35 cm jitter (false counts)",leg_abduction,PM_034,c18,4,0,0,0,0.615
+real pre-exercise period (false counts),leg_abduction,PM_034,c18,4,0,0,0,0.03833333333333333
+as recorded (10 fps),leg_abduction,PM_035,c17,4,11,11,11,0.685
+faster x1.5,leg_abduction,PM_035,c17,4,11,11,11,0.45666666666666667
+faster x2,leg_abduction,PM_035,c17,4,11,10,10,0.3425
+smaller range 0.6,leg_abduction,PM_035,c17,4,11,11,11,0.685
+smaller range 0.4,leg_abduction,PM_035,c17,4,11,10,10,0.685
+low fps 5 (jitter),leg_abduction,PM_035,c17,4,11,11,11,0.6821818397928701
+low fps 3 (jitter),leg_abduction,PM_035,c17,4,11,11,11,0.6823040893269138
+noisy landmarks (0.5 cm),leg_abduction,PM_035,c17,4,11,11,11,0.685
+"live combo: x1.5, range 0.6, 5 fps, noise",leg_abduction,PM_035,c17,4,11,11,11,0.4564443546440824
+very low fps 1.5 (slow laptop),leg_abduction,PM_035,c17,4,11,11,11,0.6844215676626393
+"idle, 0.35 cm jitter (false counts)",leg_abduction,PM_035,c17,4,0,0,0,0.685
+real pre-exercise period (false counts),leg_abduction,PM_035,c17,4,0,0,0,0.02666666666666667
+as recorded (10 fps),leg_abduction,PM_035,c18,4,11,11,11,0.685
+faster x1.5,leg_abduction,PM_035,c18,4,11,10,10,0.45666666666666667
+faster x2,leg_abduction,PM_035,c18,4,11,8,8,0.3425
+smaller range 0.6,leg_abduction,PM_035,c18,4,11,11,11,0.685
+smaller range 0.4,leg_abduction,PM_035,c18,4,11,9,9,0.685
+low fps 5 (jitter),leg_abduction,PM_035,c18,4,11,11,11,0.6847694128414308
+low fps 3 (jitter),leg_abduction,PM_035,c18,4,11,11,11,0.683778581155783
+noisy landmarks (0.5 cm),leg_abduction,PM_035,c18,4,11,11,11,0.685
+"live combo: x1.5, range 0.6, 5 fps, noise",leg_abduction,PM_035,c18,4,11,10,10,0.4557025755602042
+very low fps 1.5 (slow laptop),leg_abduction,PM_035,c18,4,11,11,11,0.682565827688303
+"idle, 0.35 cm jitter (false counts)",leg_abduction,PM_035,c18,4,0,0,0,0.685
+real pre-exercise period (false counts),leg_abduction,PM_035,c18,4,0,0,0,0.02666666666666667
+as recorded (10 fps),lunge,PM_037,c17,4,20,20,20,1.2466666666666666
+faster x1.5,lunge,PM_037,c17,4,20,16,16,0.831111111111111
+faster x2,lunge,PM_037,c17,4,20,10,10,0.6233333333333333
+smaller range 0.6,lunge,PM_037,c17,4,20,18,18,1.2466666666666666
+smaller range 0.4,lunge,PM_037,c17,4,20,18,16,1.2466666666666666
+low fps 5 (jitter),lunge,PM_037,c17,4,20,21,20,1.2443726563520159
+low fps 3 (jitter),lunge,PM_037,c17,4,20,20,20,1.2424883873798418
+noisy landmarks (0.5 cm),lunge,PM_037,c17,4,20,20,20,1.2466666666666666
+"live combo: x1.5, range 0.6, 5 fps, noise",lunge,PM_037,c17,4,20,14,13,0.8274183069349254
+very low fps 1.5 (slow laptop),lunge,PM_037,c17,4,20,18,18,1.2401679003361847
+"idle, 0.35 cm jitter (false counts)",lunge,PM_037,c17,4,0,0,0,1.2466666666666666
+real pre-exercise period (false counts),lunge,PM_037,c17,4,0,0,0,0.11833333333333333
+as recorded (10 fps),lunge,PM_037,c18,4,20,20,20,1.2466666666666666
+faster x1.5,lunge,PM_037,c18,4,20,15,15,0.831111111111111
+faster x2,lunge,PM_037,c18,4,20,10,10,0.6233333333333333
+smaller range 0.6,lunge,PM_037,c18,4,20,16,16,1.2466666666666666
+smaller range 0.4,lunge,PM_037,c18,4,20,16,15,1.2466666666666666
+low fps 5 (jitter),lunge,PM_037,c18,4,20,20,20,1.245381454526135
+low fps 3 (jitter),lunge,PM_037,c18,4,20,20,20,1.2447898334020193
+noisy landmarks (0.5 cm),lunge,PM_037,c18,4,20,20,20,1.2466666666666666
+"live combo: x1.5, range 0.6, 5 fps, noise",lunge,PM_037,c18,4,20,11,10,0.8302362670321274
+very low fps 1.5 (slow laptop),lunge,PM_037,c18,4,20,14,14,1.24554658513075
+"idle, 0.35 cm jitter (false counts)",lunge,PM_037,c18,4,0,0,0,1.2466666666666666
+real pre-exercise period (false counts),lunge,PM_037,c18,4,0,0,0,0.11833333333333333
+as recorded (10 fps),squat,PM_038,c17,4,20,20,20,1.3733333333333333
+faster x1.5,squat,PM_038,c17,4,20,20,20,0.9155555555555556
+faster x2,squat,PM_038,c17,4,20,20,20,0.6866666666666666
+smaller range 0.6,squat,PM_038,c17,4,20,20,20,1.3733333333333333
+smaller range 0.4,squat,PM_038,c17,4,20,20,20,1.3733333333333333
+low fps 5 (jitter),squat,PM_038,c17,4,20,20,20,1.3706375485934057
+low fps 3 (jitter),squat,PM_038,c17,4,20,20,20,1.368215333232301
+noisy landmarks (0.5 cm),squat,PM_038,c17,4,20,20,20,1.3733333333333333
+"live combo: x1.5, range 0.6, 5 fps, noise",squat,PM_038,c17,4,20,20,20,0.9138601842026114
+very low fps 1.5 (slow laptop),squat,PM_038,c17,4,20,20,20,1.3671868153175757
+"idle, 0.35 cm jitter (false counts)",squat,PM_038,c17,4,0,0,0,1.3733333333333333
+real pre-exercise period (false counts),squat,PM_038,c17,4,0,0,0,0.06333333333333334
+as recorded (10 fps),squat,PM_038,c18,4,20,20,20,1.3733333333333333
+faster x1.5,squat,PM_038,c18,4,20,20,20,0.9155555555555556
+faster x2,squat,PM_038,c18,4,20,20,20,0.6866666666666666
+smaller range 0.6,squat,PM_038,c18,4,20,20,20,1.3733333333333333
+smaller range 0.4,squat,PM_038,c18,4,20,20,20,1.3733333333333333
+low fps 5 (jitter),squat,PM_038,c18,4,20,20,20,1.3727961145496623
+low fps 3 (jitter),squat,PM_038,c18,4,20,20,20,1.3673799038956975
+noisy landmarks (0.5 cm),squat,PM_038,c18,4,20,20,20,1.3733333333333333
+"live combo: x1.5, range 0.6, 5 fps, noise",squat,PM_038,c18,4,20,20,20,0.9150818699714747
+very low fps 1.5 (slow laptop),squat,PM_038,c18,4,20,20,20,1.3643838304005762
+"idle, 0.35 cm jitter (false counts)",squat,PM_038,c18,4,0,0,0,1.3733333333333333
+real pre-exercise period (false counts),squat,PM_038,c18,4,0,0,0,0.06333333333333334
+as recorded (10 fps),arm_abduction,PM_039,c17,5,21,22,21,2.111666666666667
+faster x1.5,arm_abduction,PM_039,c17,5,21,22,21,1.4077777777777778
+faster x2,arm_abduction,PM_039,c17,5,21,22,21,1.0558333333333334
+smaller range 0.6,arm_abduction,PM_039,c17,5,21,22,21,2.111666666666667
+smaller range 0.4,arm_abduction,PM_039,c17,5,21,21,20,2.111666666666667
+low fps 5 (jitter),arm_abduction,PM_039,c17,5,21,22,21,2.110534736352074
+low fps 3 (jitter),arm_abduction,PM_039,c17,5,21,22,21,2.1064298202065306
+noisy landmarks (0.5 cm),arm_abduction,PM_039,c17,5,21,22,21,2.111666666666667
+"live combo: x1.5, range 0.6, 5 fps, noise",arm_abduction,PM_039,c17,5,21,21,20,1.4074446358392791
+very low fps 1.5 (slow laptop),arm_abduction,PM_039,c17,5,21,22,21,2.10109093008324
+"idle, 0.35 cm jitter (false counts)",arm_abduction,PM_039,c17,5,0,0,0,2.111666666666667
+real pre-exercise period (false counts),arm_abduction,PM_039,c17,5,0,0,0,0.043333333333333335
+as recorded (10 fps),arm_abduction,PM_039,c18,5,21,24,17,2.111666666666667
+faster x1.5,arm_abduction,PM_039,c18,5,21,24,17,1.4077777777777778
+faster x2,arm_abduction,PM_039,c18,5,21,22,16,1.0558333333333334
+smaller range 0.6,arm_abduction,PM_039,c18,5,21,23,16,2.111666666666667
+smaller range 0.4,arm_abduction,PM_039,c18,5,21,19,16,2.111666666666667
+low fps 5 (jitter),arm_abduction,PM_039,c18,5,21,24,17,2.110668904803088
+low fps 3 (jitter),arm_abduction,PM_039,c18,5,21,24,17,2.1084503032910824
+noisy landmarks (0.5 cm),arm_abduction,PM_039,c18,5,21,24,17,2.111666666666667
+"live combo: x1.5, range 0.6, 5 fps, noise",arm_abduction,PM_039,c18,5,21,18,15,1.4076958432760789
+very low fps 1.5 (slow laptop),arm_abduction,PM_039,c18,5,21,20,17,2.1086575781776027
+"idle, 0.35 cm jitter (false counts)",arm_abduction,PM_039,c18,5,0,0,0,2.111666666666667
+real pre-exercise period (false counts),arm_abduction,PM_039,c18,5,0,1,0,0.043333333333333335
+as recorded (10 fps),arm_vw,PM_040,c17,5,20,22,20,1.9266666666666667
+faster x1.5,arm_vw,PM_040,c17,5,20,22,20,1.2844444444444445
+faster x2,arm_vw,PM_040,c17,5,20,22,20,0.9633333333333334
+smaller range 0.6,arm_vw,PM_040,c17,5,20,22,20,1.9266666666666667
+smaller range 0.4,arm_vw,PM_040,c17,5,20,21,19,1.9266666666666667
+low fps 5 (jitter),arm_vw,PM_040,c17,5,20,22,20,1.9250552703442312
+low fps 3 (jitter),arm_vw,PM_040,c17,5,20,22,20,1.9237336811642387
+noisy landmarks (0.5 cm),arm_vw,PM_040,c17,5,20,22,20,1.9266666666666667
+"live combo: x1.5, range 0.6, 5 fps, noise",arm_vw,PM_040,c17,5,20,22,20,1.2820446188694463
+very low fps 1.5 (slow laptop),arm_vw,PM_040,c17,5,20,22,20,1.9150581990586937
+"idle, 0.35 cm jitter (false counts)",arm_vw,PM_040,c17,5,0,0,0,1.9266666666666667
+real pre-exercise period (false counts),arm_vw,PM_040,c17,5,0,1,0,0.06833333333333333
+as recorded (10 fps),arm_vw,PM_040,c18,5,20,22,18,1.9266666666666667
+faster x1.5,arm_vw,PM_040,c18,5,20,20,19,1.2844444444444445
+faster x2,arm_vw,PM_040,c18,5,20,19,17,0.9633333333333334
+smaller range 0.6,arm_vw,PM_040,c18,5,20,20,18,1.9266666666666667
+smaller range 0.4,arm_vw,PM_040,c18,5,20,21,18,1.9266666666666667
+low fps 5 (jitter),arm_vw,PM_040,c18,5,20,22,18,1.9252323954315458
+low fps 3 (jitter),arm_vw,PM_040,c18,5,20,21,18,1.9210846179444512
+noisy landmarks (0.5 cm),arm_vw,PM_040,c18,5,20,22,18,1.9266666666666667
+"live combo: x1.5, range 0.6, 5 fps, noise",arm_vw,PM_040,c18,5,20,20,18,1.2826229350244176
+very low fps 1.5 (slow laptop),arm_vw,PM_040,c18,5,20,22,19,1.9237976563683201
+"idle, 0.35 cm jitter (false counts)",arm_vw,PM_040,c18,5,0,0,0,1.9266666666666667
+real pre-exercise period (false counts),arm_vw,PM_040,c18,5,0,0,0,0.06833333333333333
+as recorded (10 fps),leg_abduction,PM_041,c17,5,21,12,12,1.4283333333333332
+faster x1.5,leg_abduction,PM_041,c17,5,21,11,11,0.9522222222222223
+faster x2,leg_abduction,PM_041,c17,5,21,7,7,0.7141666666666666
+smaller range 0.6,leg_abduction,PM_041,c17,5,21,12,12,1.4283333333333332
+smaller range 0.4,leg_abduction,PM_041,c17,5,21,10,10,1.4283333333333332
+low fps 5 (jitter),leg_abduction,PM_041,c17,5,21,12,12,1.4264465151126593
+low fps 3 (jitter),leg_abduction,PM_041,c17,5,21,11,11,1.4248550698288205
+noisy landmarks (0.5 cm),leg_abduction,PM_041,c17,5,21,12,12,1.4283333333333332
+"live combo: x1.5, range 0.6, 5 fps, noise",leg_abduction,PM_041,c17,5,21,10,10,0.9495424436079708
+very low fps 1.5 (slow laptop),leg_abduction,PM_041,c17,5,21,13,13,1.4270505457704847
+"idle, 0.35 cm jitter (false counts)",leg_abduction,PM_041,c17,5,0,0,0,1.4283333333333332
+real pre-exercise period (false counts),leg_abduction,PM_041,c17,5,0,0,0,0.03166666666666667
+as recorded (10 fps),leg_abduction,PM_041,c18,5,21,13,13,1.4283333333333332
+faster x1.5,leg_abduction,PM_041,c18,5,21,12,12,0.9522222222222223
+faster x2,leg_abduction,PM_041,c18,5,21,5,5,0.7141666666666666
+smaller range 0.6,leg_abduction,PM_041,c18,5,21,12,12,1.4283333333333332
+smaller range 0.4,leg_abduction,PM_041,c18,5,21,6,3,1.4283333333333332
+low fps 5 (jitter),leg_abduction,PM_041,c18,5,21,13,13,1.4251904963327122
+low fps 3 (jitter),leg_abduction,PM_041,c18,5,21,13,13,1.4234476406976286
+noisy landmarks (0.5 cm),leg_abduction,PM_041,c18,5,21,14,13,1.4283333333333332
+"live combo: x1.5, range 0.6, 5 fps, noise",leg_abduction,PM_041,c18,5,21,10,10,0.9503812573546253
+very low fps 1.5 (slow laptop),leg_abduction,PM_041,c18,5,21,12,12,1.4214213121623773
+"idle, 0.35 cm jitter (false counts)",leg_abduction,PM_041,c18,5,0,0,0,1.4283333333333332
+real pre-exercise period (false counts),leg_abduction,PM_041,c18,5,0,0,0,0.03166666666666667
+as recorded (10 fps),lunge,PM_042,c17,5,25,24,24,2.006666666666667
+faster x1.5,lunge,PM_042,c17,5,25,24,24,1.337777777777778
+faster x2,lunge,PM_042,c17,5,25,24,24,1.0033333333333334
+smaller range 0.6,lunge,PM_042,c17,5,25,24,24,2.006666666666667
+smaller range 0.4,lunge,PM_042,c17,5,25,24,24,2.006666666666667
+low fps 5 (jitter),lunge,PM_042,c17,5,25,24,24,2.006286222330051
+low fps 3 (jitter),lunge,PM_042,c17,5,25,24,24,2.0036663601503246
+noisy landmarks (0.5 cm),lunge,PM_042,c17,5,25,24,24,2.006666666666667
+"live combo: x1.5, range 0.6, 5 fps, noise",lunge,PM_042,c17,5,25,24,24,1.3359721733694496
+very low fps 1.5 (slow laptop),lunge,PM_042,c17,5,25,24,24,2.0034174298952867
+"idle, 0.35 cm jitter (false counts)",lunge,PM_042,c17,5,0,0,0,2.006666666666667
+real pre-exercise period (false counts),lunge,PM_042,c17,5,0,0,0,0.051666666666666666
+as recorded (10 fps),lunge,PM_042,c18,5,25,25,24,2.006666666666667
+faster x1.5,lunge,PM_042,c18,5,25,24,24,1.337777777777778
+faster x2,lunge,PM_042,c18,5,25,24,24,1.0033333333333334
+smaller range 0.6,lunge,PM_042,c18,5,25,26,24,2.006666666666667
+smaller range 0.4,lunge,PM_042,c18,5,25,26,24,2.006666666666667
+low fps 5 (jitter),lunge,PM_042,c18,5,25,25,24,2.006431157548106
+low fps 3 (jitter),lunge,PM_042,c18,5,25,24,24,2.0039458890628166
+noisy landmarks (0.5 cm),lunge,PM_042,c18,5,25,25,24,2.006666666666667
+"live combo: x1.5, range 0.6, 5 fps, noise",lunge,PM_042,c18,5,25,24,24,1.3355361740070493
+very low fps 1.5 (slow laptop),lunge,PM_042,c18,5,25,24,24,1.9970614431775702
+"idle, 0.35 cm jitter (false counts)",lunge,PM_042,c18,5,0,0,0,2.006666666666667
+real pre-exercise period (false counts),lunge,PM_042,c18,5,0,0,0,0.051666666666666666
+as recorded (10 fps),squat,PM_043,c17,5,20,20,20,1.9233333333333333
+faster x1.5,squat,PM_043,c17,5,20,20,20,1.2822222222222222
+faster x2,squat,PM_043,c17,5,20,20,20,0.9616666666666667
+smaller range 0.6,squat,PM_043,c17,5,20,20,20,1.9233333333333333
+smaller range 0.4,squat,PM_043,c17,5,20,20,20,1.9233333333333333
+low fps 5 (jitter),squat,PM_043,c17,5,20,20,20,1.9230841247736739
+low fps 3 (jitter),squat,PM_043,c17,5,20,20,20,1.9196629043220126
+noisy landmarks (0.5 cm),squat,PM_043,c17,5,20,20,20,1.9233333333333333
+"live combo: x1.5, range 0.6, 5 fps, noise",squat,PM_043,c17,5,20,20,20,1.2800474979121808
+very low fps 1.5 (slow laptop),squat,PM_043,c17,5,20,20,20,1.9224502422502352
+"idle, 0.35 cm jitter (false counts)",squat,PM_043,c17,5,0,0,0,1.9233333333333333
+real pre-exercise period (false counts),squat,PM_043,c17,5,0,0,0,0.17666666666666667
+as recorded (10 fps),squat,PM_043,c18,5,20,21,20,1.9233333333333333
+faster x1.5,squat,PM_043,c18,5,20,21,20,1.2822222222222222
+faster x2,squat,PM_043,c18,5,20,21,20,0.9616666666666667
+smaller range 0.6,squat,PM_043,c18,5,20,21,20,1.9233333333333333
+smaller range 0.4,squat,PM_043,c18,5,20,21,20,1.9233333333333333
+low fps 5 (jitter),squat,PM_043,c18,5,20,21,20,1.9216232518309595
+low fps 3 (jitter),squat,PM_043,c18,5,20,21,20,1.9219540222277538
+noisy landmarks (0.5 cm),squat,PM_043,c18,5,20,21,20,1.9233333333333333
+"live combo: x1.5, range 0.6, 5 fps, noise",squat,PM_043,c18,5,20,21,20,1.2798391646043883
+very low fps 1.5 (slow laptop),squat,PM_043,c18,5,20,21,20,1.917142840946354
+"idle, 0.35 cm jitter (false counts)",squat,PM_043,c18,5,0,0,0,1.9233333333333333
+real pre-exercise period (false counts),squat,PM_043,c18,5,0,1,0,0.17666666666666667
+as recorded (10 fps),pushup_table,PM_044,c17,5,10,12,10,0.895
+faster x1.5,pushup_table,PM_044,c17,5,10,12,10,0.5966666666666667
+faster x2,pushup_table,PM_044,c17,5,10,12,10,0.4475
+smaller range 0.6,pushup_table,PM_044,c17,5,10,12,10,0.895
+smaller range 0.4,pushup_table,PM_044,c17,5,10,13,10,0.895
+low fps 5 (jitter),pushup_table,PM_044,c17,5,10,12,10,0.8917328938313992
+low fps 3 (jitter),pushup_table,PM_044,c17,5,10,12,10,0.8936022772556699
+noisy landmarks (0.5 cm),pushup_table,PM_044,c17,5,10,12,10,0.895
+"live combo: x1.5, range 0.6, 5 fps, noise",pushup_table,PM_044,c17,5,10,12,10,0.59532640616188
+very low fps 1.5 (slow laptop),pushup_table,PM_044,c17,5,10,12,10,0.8882927655317205
+"idle, 0.35 cm jitter (false counts)",pushup_table,PM_044,c17,5,0,0,0,0.895
+real pre-exercise period (false counts),pushup_table,PM_044,c17,5,0,1,0,0.085
+as recorded (10 fps),pushup_table,PM_044,c18,5,10,12,10,0.895
+faster x1.5,pushup_table,PM_044,c18,5,10,11,9,0.5966666666666667
+faster x2,pushup_table,PM_044,c18,5,10,11,9,0.4475
+smaller range 0.6,pushup_table,PM_044,c18,5,10,10,8,0.895
+smaller range 0.4,pushup_table,PM_044,c18,5,10,4,2,0.895
+low fps 5 (jitter),pushup_table,PM_044,c18,5,10,12,10,0.8935415488303989
+low fps 3 (jitter),pushup_table,PM_044,c18,5,10,12,10,0.8917312571469247
+noisy landmarks (0.5 cm),pushup_table,PM_044,c18,5,10,12,10,0.895
+"live combo: x1.5, range 0.6, 5 fps, noise",pushup_table,PM_044,c18,5,10,4,2,0.5966099207337422
+very low fps 1.5 (slow laptop),pushup_table,PM_044,c18,5,10,11,9,0.894781902896426
+"idle, 0.35 cm jitter (false counts)",pushup_table,PM_044,c18,5,0,0,0,0.895
+real pre-exercise period (false counts),pushup_table,PM_044,c18,5,0,1,0,0.085
+as recorded (10 fps),pushup_table,PM_045,c17,10,8,9,8,0.6066666666666667
+faster x1.5,pushup_table,PM_045,c17,10,8,9,8,0.40444444444444444
+faster x2,pushup_table,PM_045,c17,10,8,9,8,0.30333333333333334
+smaller range 0.6,pushup_table,PM_045,c17,10,8,9,8,0.6066666666666667
+smaller range 0.4,pushup_table,PM_045,c17,10,8,9,8,0.6066666666666667
+low fps 5 (jitter),pushup_table,PM_045,c17,10,8,9,8,0.6046347535185509
+low fps 3 (jitter),pushup_table,PM_045,c17,10,8,9,8,0.6030884831629908
+noisy landmarks (0.5 cm),pushup_table,PM_045,c17,10,8,9,8,0.6066666666666667
+"live combo: x1.5, range 0.6, 5 fps, noise",pushup_table,PM_045,c17,10,8,8,7,0.40179893449951354
+very low fps 1.5 (slow laptop),pushup_table,PM_045,c17,10,8,9,8,0.6015767552441913
+"idle, 0.35 cm jitter (false counts)",pushup_table,PM_045,c17,10,0,0,0,0.6066666666666667
+real pre-exercise period (false counts),pushup_table,PM_045,c17,10,0,1,0,0.10166666666666667
+as recorded (10 fps),pushup_table,PM_045,c18,10,8,7,7,0.6066666666666667
+faster x1.5,pushup_table,PM_045,c18,10,8,7,7,0.40444444444444444
+faster x2,pushup_table,PM_045,c18,10,8,7,7,0.30333333333333334
+smaller range 0.6,pushup_table,PM_045,c18,10,8,8,8,0.6066666666666667
+smaller range 0.4,pushup_table,PM_045,c18,10,8,8,8,0.6066666666666667
+low fps 5 (jitter),pushup_table,PM_045,c18,10,8,8,7,0.606657636100551
+low fps 3 (jitter),pushup_table,PM_045,c18,10,8,7,7,0.6040370557306237
+noisy landmarks (0.5 cm),pushup_table,PM_045,c18,10,8,7,7,0.6066666666666667
+"live combo: x1.5, range 0.6, 5 fps, noise",pushup_table,PM_045,c18,10,8,7,7,0.40421105149558706
+very low fps 1.5 (slow laptop),pushup_table,PM_045,c18,10,8,7,7,0.6016189349758747
+"idle, 0.35 cm jitter (false counts)",pushup_table,PM_045,c18,10,0,0,0,0.6066666666666667
+real pre-exercise period (false counts),pushup_table,PM_045,c18,10,0,0,0,0.10166666666666667
+as recorded (10 fps),arm_abduction,PM_101,c17,6,10,10,10,0.725
+faster x1.5,arm_abduction,PM_101,c17,6,10,10,10,0.48333333333333334
+faster x2,arm_abduction,PM_101,c17,6,10,10,10,0.3625
+smaller range 0.6,arm_abduction,PM_101,c17,6,10,10,10,0.725
+smaller range 0.4,arm_abduction,PM_101,c17,6,10,10,10,0.725
+low fps 5 (jitter),arm_abduction,PM_101,c17,6,10,10,10,0.7237999968627576
+low fps 3 (jitter),arm_abduction,PM_101,c17,6,10,10,10,0.7205408457960494
+noisy landmarks (0.5 cm),arm_abduction,PM_101,c17,6,10,10,10,0.725
+"live combo: x1.5, range 0.6, 5 fps, noise",arm_abduction,PM_101,c17,6,10,10,10,0.48231999924302893
+very low fps 1.5 (slow laptop),arm_abduction,PM_101,c17,6,10,10,10,0.7137194580062621
+"idle, 0.35 cm jitter (false counts)",arm_abduction,PM_101,c17,6,0,0,0,0.725
+real pre-exercise period (false counts),arm_abduction,PM_101,c17,6,0,0,0,0.01
+as recorded (10 fps),arm_abduction,PM_101,c18,6,10,10,10,0.725
+faster x1.5,arm_abduction,PM_101,c18,6,10,10,10,0.48333333333333334
+faster x2,arm_abduction,PM_101,c18,6,10,10,10,0.3625
+smaller range 0.6,arm_abduction,PM_101,c18,6,10,10,10,0.725
+smaller range 0.4,arm_abduction,PM_101,c18,6,10,10,10,0.725
+low fps 5 (jitter),arm_abduction,PM_101,c18,6,10,10,10,0.7241228391881788
+low fps 3 (jitter),arm_abduction,PM_101,c18,6,10,10,10,0.7197293382552525
+noisy landmarks (0.5 cm),arm_abduction,PM_101,c18,6,10,10,10,0.725
+"live combo: x1.5, range 0.6, 5 fps, noise",arm_abduction,PM_101,c18,6,10,10,10,0.48277124823803785
+very low fps 1.5 (slow laptop),arm_abduction,PM_101,c18,6,10,10,10,0.7200928406967066
+"idle, 0.35 cm jitter (false counts)",arm_abduction,PM_101,c18,6,0,0,0,0.725
+real pre-exercise period (false counts),arm_abduction,PM_101,c18,6,0,0,0,0.01
+as recorded (10 fps),arm_vw,PM_102,c17,6,21,23,21,2.7733333333333334
+faster x1.5,arm_vw,PM_102,c17,6,21,23,21,1.8488888888888888
+faster x2,arm_vw,PM_102,c17,6,21,22,21,1.3866666666666667
+smaller range 0.6,arm_vw,PM_102,c17,6,21,23,21,2.7733333333333334
+smaller range 0.4,arm_vw,PM_102,c17,6,21,24,21,2.7733333333333334
+low fps 5 (jitter),arm_vw,PM_102,c17,6,21,23,21,2.7726655901480677
+low fps 3 (jitter),arm_vw,PM_102,c17,6,21,23,21,2.772488896349435
+noisy landmarks (0.5 cm),arm_vw,PM_102,c17,6,21,23,21,2.7733333333333334
+"live combo: x1.5, range 0.6, 5 fps, noise",arm_vw,PM_102,c17,6,21,23,21,1.8471644158676719
+very low fps 1.5 (slow laptop),arm_vw,PM_102,c17,6,21,23,21,2.7632298534840616
+"idle, 0.35 cm jitter (false counts)",arm_vw,PM_102,c17,6,0,0,0,2.7733333333333334
+real pre-exercise period (false counts),arm_vw,PM_102,c17,6,0,1,0,0.08
+as recorded (10 fps),arm_vw,PM_102,c18,6,21,24,21,2.7733333333333334
+faster x1.5,arm_vw,PM_102,c18,6,21,24,21,1.8488888888888888
+faster x2,arm_vw,PM_102,c18,6,21,22,21,1.3866666666666667
+smaller range 0.6,arm_vw,PM_102,c18,6,21,24,21,2.7733333333333334
+smaller range 0.4,arm_vw,PM_102,c18,6,21,24,21,2.7733333333333334
+low fps 5 (jitter),arm_vw,PM_102,c18,6,21,24,21,2.7724665919272047
+low fps 3 (jitter),arm_vw,PM_102,c18,6,21,24,21,2.7674969502955222
+noisy landmarks (0.5 cm),arm_vw,PM_102,c18,6,21,24,21,2.7733333333333334
+"live combo: x1.5, range 0.6, 5 fps, noise",arm_vw,PM_102,c18,6,21,23,21,1.8480030422156066
+very low fps 1.5 (slow laptop),arm_vw,PM_102,c18,6,21,25,21,2.7692985453457655
+"idle, 0.35 cm jitter (false counts)",arm_vw,PM_102,c18,6,0,0,0,2.7733333333333334
+real pre-exercise period (false counts),arm_vw,PM_102,c18,6,0,1,0,0.08
+as recorded (10 fps),leg_abduction,PM_103,c17,6,24,23,23,1.91
+faster x1.5,leg_abduction,PM_103,c17,6,24,23,23,1.2733333333333334
+faster x2,leg_abduction,PM_103,c17,6,24,20,20,0.955
+smaller range 0.6,leg_abduction,PM_103,c17,6,24,25,23,1.91
+smaller range 0.4,leg_abduction,PM_103,c17,6,24,11,7,1.91
+low fps 5 (jitter),leg_abduction,PM_103,c17,6,24,23,23,1.9077477125566444
+low fps 3 (jitter),leg_abduction,PM_103,c17,6,24,23,23,1.909517051490408
+noisy landmarks (0.5 cm),leg_abduction,PM_103,c17,6,24,23,23,1.91
+"live combo: x1.5, range 0.6, 5 fps, noise",leg_abduction,PM_103,c17,6,24,21,20,1.2728275616679263
+very low fps 1.5 (slow laptop),leg_abduction,PM_103,c17,6,24,23,23,1.9027394606786376
+"idle, 0.35 cm jitter (false counts)",leg_abduction,PM_103,c17,6,0,0,0,1.91
+real pre-exercise period (false counts),leg_abduction,PM_103,c17,6,0,0,0,0.015
+as recorded (10 fps),leg_abduction,PM_103,c18,6,24,21,21,1.91
+faster x1.5,leg_abduction,PM_103,c18,6,24,18,18,1.2733333333333334
+faster x2,leg_abduction,PM_103,c18,6,24,14,14,0.955
+smaller range 0.6,leg_abduction,PM_103,c18,6,24,15,15,1.91
+smaller range 0.4,leg_abduction,PM_103,c18,6,24,14,14,1.91
+low fps 5 (jitter),leg_abduction,PM_103,c18,6,24,19,19,1.9086251301615464
+low fps 3 (jitter),leg_abduction,PM_103,c18,6,24,18,18,1.9060644861822282
+noisy landmarks (0.5 cm),leg_abduction,PM_103,c18,6,24,20,20,1.91
+"live combo: x1.5, range 0.6, 5 fps, noise",leg_abduction,PM_103,c18,6,24,16,16,1.271705019760429
+very low fps 1.5 (slow laptop),leg_abduction,PM_103,c18,6,24,18,18,1.9043599077485192
+"idle, 0.35 cm jitter (false counts)",leg_abduction,PM_103,c18,6,0,0,0,1.91
+real pre-exercise period (false counts),leg_abduction,PM_103,c18,6,0,0,0,0.015
+as recorded (10 fps),lunge,PM_104,c17,6,20,20,20,1.7733333333333334
+faster x1.5,lunge,PM_104,c17,6,20,20,20,1.182222222222222
+faster x2,lunge,PM_104,c17,6,20,20,20,0.8866666666666667
+smaller range 0.6,lunge,PM_104,c17,6,20,20,20,1.7733333333333334
+smaller range 0.4,lunge,PM_104,c17,6,20,22,20,1.7733333333333334
+low fps 5 (jitter),lunge,PM_104,c17,6,20,20,20,1.7723411691302697
+low fps 3 (jitter),lunge,PM_104,c17,6,20,20,20,1.772167147295938
+noisy landmarks (0.5 cm),lunge,PM_104,c17,6,20,20,20,1.7733333333333334
+"live combo: x1.5, range 0.6, 5 fps, noise",lunge,PM_104,c17,6,20,20,20,1.1789859643442702
+very low fps 1.5 (slow laptop),lunge,PM_104,c17,6,20,20,20,1.7729815209906872
+"idle, 0.35 cm jitter (false counts)",lunge,PM_104,c17,6,0,0,0,1.7733333333333334
+real pre-exercise period (false counts),lunge,PM_104,c17,6,0,0,0,0.023333333333333334
+as recorded (10 fps),lunge,PM_104,c18,6,20,20,20,1.7733333333333334
+faster x1.5,lunge,PM_104,c18,6,20,20,20,1.182222222222222
+faster x2,lunge,PM_104,c18,6,20,20,20,0.8866666666666667
+smaller range 0.6,lunge,PM_104,c18,6,20,20,20,1.7733333333333334
+smaller range 0.4,lunge,PM_104,c18,6,20,20,20,1.7733333333333334
+low fps 5 (jitter),lunge,PM_104,c18,6,20,20,20,1.772159352711721
+low fps 3 (jitter),lunge,PM_104,c18,6,20,20,20,1.7730182257710507
+noisy landmarks (0.5 cm),lunge,PM_104,c18,6,20,20,20,1.7733333333333334
+"live combo: x1.5, range 0.6, 5 fps, noise",lunge,PM_104,c18,6,20,20,20,1.1792129710453392
+very low fps 1.5 (slow laptop),lunge,PM_104,c18,6,20,20,20,1.764291487704556
+"idle, 0.35 cm jitter (false counts)",lunge,PM_104,c18,6,0,0,0,1.7733333333333334
+real pre-exercise period (false counts),lunge,PM_104,c18,6,0,0,0,0.023333333333333334
+as recorded (10 fps),squat,PM_105,c17,6,21,21,21,1.825
+faster x1.5,squat,PM_105,c17,6,21,21,21,1.2166666666666666
+faster x2,squat,PM_105,c17,6,21,21,21,0.9125
+smaller range 0.6,squat,PM_105,c17,6,21,21,21,1.825
+smaller range 0.4,squat,PM_105,c17,6,21,21,21,1.825
+low fps 5 (jitter),squat,PM_105,c17,6,21,21,21,1.8234451121646373
+low fps 3 (jitter),squat,PM_105,c17,6,21,21,21,1.8230382951559132
+noisy landmarks (0.5 cm),squat,PM_105,c17,6,21,21,21,1.825
+"live combo: x1.5, range 0.6, 5 fps, noise",squat,PM_105,c17,6,21,21,21,1.2160797043922809
+very low fps 1.5 (slow laptop),squat,PM_105,c17,6,21,21,21,1.8209625606226154
+"idle, 0.35 cm jitter (false counts)",squat,PM_105,c17,6,0,0,0,1.825
+as recorded (10 fps),squat,PM_105,c18,6,21,21,21,1.825
+faster x1.5,squat,PM_105,c18,6,21,21,21,1.2166666666666666
+faster x2,squat,PM_105,c18,6,21,21,21,0.9125
+smaller range 0.6,squat,PM_105,c18,6,21,21,21,1.825
+smaller range 0.4,squat,PM_105,c18,6,21,21,21,1.825
+low fps 5 (jitter),squat,PM_105,c18,6,21,21,21,1.8239862206152846
+low fps 3 (jitter),squat,PM_105,c18,6,21,21,21,1.823624780852632
+noisy landmarks (0.5 cm),squat,PM_105,c18,6,21,21,21,1.825
+"live combo: x1.5, range 0.6, 5 fps, noise",squat,PM_105,c18,6,21,21,21,1.2156788759288542
+very low fps 1.5 (slow laptop),squat,PM_105,c18,6,21,21,21,1.8133737073944882
+"idle, 0.35 cm jitter (false counts)",squat,PM_105,c18,6,0,0,0,1.825
+as recorded (10 fps),pushup_table,PM_107,c17,6,10,10,10,0.755
+faster x1.5,pushup_table,PM_107,c17,6,10,10,10,0.5033333333333333
+faster x2,pushup_table,PM_107,c17,6,10,10,10,0.3775
+smaller range 0.6,pushup_table,PM_107,c17,6,10,11,10,0.755
+smaller range 0.4,pushup_table,PM_107,c17,6,10,13,10,0.755
+low fps 5 (jitter),pushup_table,PM_107,c17,6,10,11,10,0.753793736278343
+low fps 3 (jitter),pushup_table,PM_107,c17,6,10,11,10,0.7492876557340181
+noisy landmarks (0.5 cm),pushup_table,PM_107,c17,6,10,12,10,0.755
+"live combo: x1.5, range 0.6, 5 fps, noise",pushup_table,PM_107,c17,6,10,11,10,0.5033034008238624
+very low fps 1.5 (slow laptop),pushup_table,PM_107,c17,6,10,11,10,0.7521936873864958
+"idle, 0.35 cm jitter (false counts)",pushup_table,PM_107,c17,6,0,0,0,0.755
+real pre-exercise period (false counts),pushup_table,PM_107,c17,6,0,0,0,0.0016666666666666668
+as recorded (10 fps),pushup_table,PM_107,c18,6,10,11,10,0.755
+faster x1.5,pushup_table,PM_107,c18,6,10,10,10,0.5033333333333333
+faster x2,pushup_table,PM_107,c18,6,10,10,10,0.3775
+smaller range 0.6,pushup_table,PM_107,c18,6,10,11,10,0.755
+smaller range 0.4,pushup_table,PM_107,c18,6,10,11,9,0.755
+low fps 5 (jitter),pushup_table,PM_107,c18,6,10,11,10,0.7523349924187439
+low fps 3 (jitter),pushup_table,PM_107,c18,6,10,11,10,0.753443016921622
+noisy landmarks (0.5 cm),pushup_table,PM_107,c18,6,10,11,10,0.755
+"live combo: x1.5, range 0.6, 5 fps, noise",pushup_table,PM_107,c18,6,10,10,9,0.5026800568221501
+very low fps 1.5 (slow laptop),pushup_table,PM_107,c18,6,10,11,10,0.7498722851179802
+"idle, 0.35 cm jitter (false counts)",pushup_table,PM_107,c18,6,0,0,0,0.755
+real pre-exercise period (false counts),pushup_table,PM_107,c18,6,0,0,0,0.0016666666666666668
+as recorded (10 fps),pushup_table,PM_108,c17,8,10,14,10,1.57
+faster x1.5,pushup_table,PM_108,c17,8,10,13,10,1.0466666666666666
+faster x2,pushup_table,PM_108,c17,8,10,12,10,0.785
+smaller range 0.6,pushup_table,PM_108,c17,8,10,13,10,1.57
+smaller range 0.4,pushup_table,PM_108,c17,8,10,12,10,1.57
+low fps 5 (jitter),pushup_table,PM_108,c17,8,10,14,10,1.5688279109039445
+low fps 3 (jitter),pushup_table,PM_108,c17,8,10,15,10,1.5686110559386046
+noisy landmarks (0.5 cm),pushup_table,PM_108,c17,8,10,13,10,1.57
+"live combo: x1.5, range 0.6, 5 fps, noise",pushup_table,PM_108,c17,8,10,11,10,1.04495403228101
+very low fps 1.5 (slow laptop),pushup_table,PM_108,c17,8,10,12,10,1.5686514038254267
+"idle, 0.35 cm jitter (false counts)",pushup_table,PM_108,c17,8,0,0,0,1.57
+real pre-exercise period (false counts),pushup_table,PM_108,c17,8,0,1,0,0.10166666666666667
+as recorded (10 fps),pushup_table,PM_108,c18,8,10,12,10,1.57
+faster x1.5,pushup_table,PM_108,c18,8,10,11,10,1.0466666666666666
+faster x2,pushup_table,PM_108,c18,8,10,10,10,0.785
+smaller range 0.6,pushup_table,PM_108,c18,8,10,12,10,1.57
+smaller range 0.4,pushup_table,PM_108,c18,8,10,12,10,1.57
+low fps 5 (jitter),pushup_table,PM_108,c18,8,10,12,10,1.566085936171037
+low fps 3 (jitter),pushup_table,PM_108,c18,8,10,12,10,1.5669421626785827
+noisy landmarks (0.5 cm),pushup_table,PM_108,c18,8,10,12,10,1.57
+"live combo: x1.5, range 0.6, 5 fps, noise",pushup_table,PM_108,c18,8,10,11,10,1.0436723107319097
+very low fps 1.5 (slow laptop),pushup_table,PM_108,c18,8,10,12,10,1.5639887859617267
+"idle, 0.35 cm jitter (false counts)",pushup_table,PM_108,c18,8,0,0,0,1.57
+real pre-exercise period (false counts),pushup_table,PM_108,c18,8,0,1,0,0.10166666666666667
+as recorded (10 fps),arm_abduction,PM_109,c17,8,20,21,20,2.901666666666667
+faster x1.5,arm_abduction,PM_109,c17,8,20,21,20,1.9344444444444446
+faster x2,arm_abduction,PM_109,c17,8,20,21,20,1.4508333333333334
+smaller range 0.6,arm_abduction,PM_109,c17,8,20,23,20,2.901666666666667
+smaller range 0.4,arm_abduction,PM_109,c17,8,20,24,20,2.901666666666667
+low fps 5 (jitter),arm_abduction,PM_109,c17,8,20,21,20,2.9004880257160672
+low fps 3 (jitter),arm_abduction,PM_109,c17,8,20,21,20,2.8981494090641453
+noisy landmarks (0.5 cm),arm_abduction,PM_109,c17,8,20,21,20,2.901666666666667
+"live combo: x1.5, range 0.6, 5 fps, noise",arm_abduction,PM_109,c17,8,20,21,20,1.9312644554854579
+very low fps 1.5 (slow laptop),arm_abduction,PM_109,c17,8,20,21,20,2.898863131943219
+"idle, 0.35 cm jitter (false counts)",arm_abduction,PM_109,c17,8,0,0,0,2.901666666666667
+real pre-exercise period (false counts),arm_abduction,PM_109,c17,8,0,0,0,0.09333333333333334
+as recorded (10 fps),arm_abduction,PM_109,c18,8,20,24,20,2.901666666666667
+faster x1.5,arm_abduction,PM_109,c18,8,20,23,20,1.9344444444444446
+faster x2,arm_abduction,PM_109,c18,8,20,22,19,1.4508333333333334
+smaller range 0.6,arm_abduction,PM_109,c18,8,20,22,19,2.901666666666667
+smaller range 0.4,arm_abduction,PM_109,c18,8,20,21,19,2.901666666666667
+low fps 5 (jitter),arm_abduction,PM_109,c18,8,20,23,20,2.901416579259063
+low fps 3 (jitter),arm_abduction,PM_109,c18,8,20,25,20,2.897600400983413
+noisy landmarks (0.5 cm),arm_abduction,PM_109,c18,8,20,24,20,2.901666666666667
+"live combo: x1.5, range 0.6, 5 fps, noise",arm_abduction,PM_109,c18,8,20,21,18,1.9340594539930642
+very low fps 1.5 (slow laptop),arm_abduction,PM_109,c18,8,20,23,19,2.8918766639590485
+"idle, 0.35 cm jitter (false counts)",arm_abduction,PM_109,c18,8,0,0,0,2.901666666666667
+real pre-exercise period (false counts),arm_abduction,PM_109,c18,8,0,1,0,0.09333333333333334
+as recorded (10 fps),arm_vw,PM_110,c17,8,22,26,22,3.203333333333333
+faster x1.5,arm_vw,PM_110,c17,8,22,24,22,2.1355555555555554
+faster x2,arm_vw,PM_110,c17,8,22,22,22,1.6016666666666666
+smaller range 0.6,arm_vw,PM_110,c17,8,22,26,22,3.203333333333333
+smaller range 0.4,arm_vw,PM_110,c17,8,22,27,22,3.203333333333333
+low fps 5 (jitter),arm_vw,PM_110,c17,8,22,27,22,3.200293980222918
+low fps 3 (jitter),arm_vw,PM_110,c17,8,22,26,22,3.1987105639277114
+noisy landmarks (0.5 cm),arm_vw,PM_110,c17,8,22,27,22,3.203333333333333
+"live combo: x1.5, range 0.6, 5 fps, noise",arm_vw,PM_110,c17,8,22,23,22,2.1345504870326075
+very low fps 1.5 (slow laptop),arm_vw,PM_110,c17,8,22,25,22,3.199802517901844
+"idle, 0.35 cm jitter (false counts)",arm_vw,PM_110,c17,8,0,0,0,3.203333333333333
+real pre-exercise period (false counts),arm_vw,PM_110,c17,8,0,0,0,0.08
+as recorded (10 fps),arm_vw,PM_110,c18,8,22,24,22,3.203333333333333
+faster x1.5,arm_vw,PM_110,c18,8,22,24,22,2.1355555555555554
+faster x2,arm_vw,PM_110,c18,8,22,23,22,1.6016666666666666
+smaller range 0.6,arm_vw,PM_110,c18,8,22,26,22,3.203333333333333
+smaller range 0.4,arm_vw,PM_110,c18,8,22,31,22,3.203333333333333
+low fps 5 (jitter),arm_vw,PM_110,c18,8,22,26,22,3.200642767054063
+low fps 3 (jitter),arm_vw,PM_110,c18,8,22,27,22,3.1981346111977116
+noisy landmarks (0.5 cm),arm_vw,PM_110,c18,8,22,25,22,3.203333333333333
+"live combo: x1.5, range 0.6, 5 fps, noise",arm_vw,PM_110,c18,8,22,22,21,2.134950125059242
+very low fps 1.5 (slow laptop),arm_vw,PM_110,c18,8,22,25,22,3.1978367631450935
+"idle, 0.35 cm jitter (false counts)",arm_vw,PM_110,c18,8,0,0,0,3.203333333333333
+real pre-exercise period (false counts),arm_vw,PM_110,c18,8,0,0,0,0.08
+as recorded (10 fps),leg_abduction,PM_111,c17,8,23,23,23,1.9933333333333334
+faster x1.5,leg_abduction,PM_111,c17,8,23,23,23,1.3288888888888888
+faster x2,leg_abduction,PM_111,c17,8,23,22,22,0.9966666666666667
+smaller range 0.6,leg_abduction,PM_111,c17,8,23,25,23,1.9933333333333334
+smaller range 0.4,leg_abduction,PM_111,c17,8,23,20,18,1.9933333333333334
+low fps 5 (jitter),leg_abduction,PM_111,c17,8,23,23,23,1.9919286980287794
+low fps 3 (jitter),leg_abduction,PM_111,c17,8,23,23,23,1.9896728264980712
+noisy landmarks (0.5 cm),leg_abduction,PM_111,c17,8,23,24,23,1.9933333333333334
+"live combo: x1.5, range 0.6, 5 fps, noise",leg_abduction,PM_111,c17,8,23,24,23,1.3276672830337772
+very low fps 1.5 (slow laptop),leg_abduction,PM_111,c17,8,23,23,23,1.9903637451269065
+"idle, 0.35 cm jitter (false counts)",leg_abduction,PM_111,c17,8,0,0,0,1.9933333333333334
+real pre-exercise period (false counts),leg_abduction,PM_111,c17,8,0,0,0,0.056666666666666664
+as recorded (10 fps),leg_abduction,PM_111,c18,8,23,20,20,1.9933333333333334
+faster x1.5,leg_abduction,PM_111,c18,8,23,18,18,1.3288888888888888
+faster x2,leg_abduction,PM_111,c18,8,23,16,16,0.9966666666666667
+smaller range 0.6,leg_abduction,PM_111,c18,8,23,19,18,1.9933333333333334
+smaller range 0.4,leg_abduction,PM_111,c18,8,23,10,9,1.9933333333333334
+low fps 5 (jitter),leg_abduction,PM_111,c18,8,23,18,18,1.9910233238681054
+low fps 3 (jitter),leg_abduction,PM_111,c18,8,23,19,18,1.9920525898981432
+noisy landmarks (0.5 cm),leg_abduction,PM_111,c18,8,23,18,18,1.9933333333333334
+"live combo: x1.5, range 0.6, 5 fps, noise",leg_abduction,PM_111,c18,8,23,13,12,1.3269394612272432
+very low fps 1.5 (slow laptop),leg_abduction,PM_111,c18,8,23,17,16,1.9902763401244423
+"idle, 0.35 cm jitter (false counts)",leg_abduction,PM_111,c18,8,0,0,0,1.9933333333333334
+real pre-exercise period (false counts),leg_abduction,PM_111,c18,8,0,0,0,0.056666666666666664
+as recorded (10 fps),lunge,PM_112,c17,8,25,25,25,2.4683333333333333
+faster x1.5,lunge,PM_112,c17,8,25,25,25,1.6455555555555554
+faster x2,lunge,PM_112,c17,8,25,25,25,1.2341666666666666
+smaller range 0.6,lunge,PM_112,c17,8,25,25,25,2.4683333333333333
+smaller range 0.4,lunge,PM_112,c17,8,25,26,25,2.4683333333333333
+low fps 5 (jitter),lunge,PM_112,c17,8,25,25,25,2.467681327179052
+low fps 3 (jitter),lunge,PM_112,c17,8,25,25,25,2.466791080056656
+noisy landmarks (0.5 cm),lunge,PM_112,c17,8,25,25,25,2.4683333333333333
+"live combo: x1.5, range 0.6, 5 fps, noise",lunge,PM_112,c17,8,25,25,25,1.6427378142133657
+very low fps 1.5 (slow laptop),lunge,PM_112,c17,8,25,25,25,2.4622671644523693
+"idle, 0.35 cm jitter (false counts)",lunge,PM_112,c17,8,0,0,0,2.4683333333333333
+real pre-exercise period (false counts),lunge,PM_112,c17,8,0,0,0,0.07333333333333333
+as recorded (10 fps),lunge,PM_112,c18,8,25,26,25,2.4683333333333333
+faster x1.5,lunge,PM_112,c18,8,25,25,25,1.6455555555555554
+faster x2,lunge,PM_112,c18,8,25,25,25,1.2341666666666666
+smaller range 0.6,lunge,PM_112,c18,8,25,26,25,2.4683333333333333
+smaller range 0.4,lunge,PM_112,c18,8,25,27,25,2.4683333333333333
+low fps 5 (jitter),lunge,PM_112,c18,8,25,26,25,2.466259600761718
+low fps 3 (jitter),lunge,PM_112,c18,8,25,25,25,2.4664447757484367
+noisy landmarks (0.5 cm),lunge,PM_112,c18,8,25,26,25,2.4683333333333333
+"live combo: x1.5, range 0.6, 5 fps, noise",lunge,PM_112,c18,8,25,25,25,1.645411811843406
+very low fps 1.5 (slow laptop),lunge,PM_112,c18,8,25,25,25,2.456432206418173
+"idle, 0.35 cm jitter (false counts)",lunge,PM_112,c18,8,0,0,0,2.4683333333333333
+real pre-exercise period (false counts),lunge,PM_112,c18,8,0,0,0,0.07333333333333333
+as recorded (10 fps),squat,PM_113,c17,8,22,22,22,2.165
+faster x1.5,squat,PM_113,c17,8,22,22,22,1.4433333333333334
+faster x2,squat,PM_113,c17,8,22,22,22,1.0825
+smaller range 0.6,squat,PM_113,c17,8,22,22,22,2.165
+smaller range 0.4,squat,PM_113,c17,8,22,22,22,2.165
+low fps 5 (jitter),squat,PM_113,c17,8,22,22,22,2.1622541315413586
+low fps 3 (jitter),squat,PM_113,c17,8,22,22,22,2.1640060931788527
+noisy landmarks (0.5 cm),squat,PM_113,c17,8,22,22,22,2.165
+"live combo: x1.5, range 0.6, 5 fps, noise",squat,PM_113,c17,8,22,22,22,1.4429197626359762
+very low fps 1.5 (slow laptop),squat,PM_113,c17,8,22,22,22,2.158117693967105
+"idle, 0.35 cm jitter (false counts)",squat,PM_113,c17,8,0,0,0,2.165
+real pre-exercise period (false counts),squat,PM_113,c17,8,0,0,0,0.043333333333333335
+as recorded (10 fps),squat,PM_113,c18,8,22,22,22,2.165
+faster x1.5,squat,PM_113,c18,8,22,22,22,1.4433333333333334
+faster x2,squat,PM_113,c18,8,22,22,22,1.0825
+smaller range 0.6,squat,PM_113,c18,8,22,22,22,2.165
+smaller range 0.4,squat,PM_113,c18,8,22,22,22,2.165
+low fps 5 (jitter),squat,PM_113,c18,8,22,22,22,2.1618147265052614
+low fps 3 (jitter),squat,PM_113,c18,8,22,22,22,2.162896157321774
+noisy landmarks (0.5 cm),squat,PM_113,c18,8,22,22,22,2.165
+"live combo: x1.5, range 0.6, 5 fps, noise",squat,PM_113,c18,8,22,22,22,1.4410607542538816
+very low fps 1.5 (slow laptop),squat,PM_113,c18,8,22,22,22,2.158177700527249
+"idle, 0.35 cm jitter (false counts)",squat,PM_113,c18,8,0,0,0,2.165
+real pre-exercise period (false counts),squat,PM_113,c18,8,0,0,0,0.043333333333333335
+as recorded (10 fps),arm_abduction,PM_114,c17,9,22,24,22,2.87
+faster x1.5,arm_abduction,PM_114,c17,9,22,24,22,1.9133333333333333
+faster x2,arm_abduction,PM_114,c17,9,22,23,22,1.435
+smaller range 0.6,arm_abduction,PM_114,c17,9,22,24,22,2.87
+smaller range 0.4,arm_abduction,PM_114,c17,9,22,24,22,2.87
+low fps 5 (jitter),arm_abduction,PM_114,c17,9,22,24,22,2.8676876718483033
+low fps 3 (jitter),arm_abduction,PM_114,c17,9,22,24,22,2.866247032596453
+noisy landmarks (0.5 cm),arm_abduction,PM_114,c17,9,22,25,22,2.87
+"live combo: x1.5, range 0.6, 5 fps, noise",arm_abduction,PM_114,c17,9,22,23,22,1.911509867715627
+very low fps 1.5 (slow laptop),arm_abduction,PM_114,c17,9,22,24,22,2.864695369463931
+"idle, 0.35 cm jitter (false counts)",arm_abduction,PM_114,c17,9,0,0,0,2.87
+real pre-exercise period (false counts),arm_abduction,PM_114,c17,9,0,1,0,0.155
+as recorded (10 fps),arm_abduction,PM_114,c18,9,22,15,12,2.87
+faster x1.5,arm_abduction,PM_114,c18,9,22,15,13,1.9133333333333333
+faster x2,arm_abduction,PM_114,c18,9,22,15,13,1.435
+smaller range 0.6,arm_abduction,PM_114,c18,9,22,15,12,2.87
+smaller range 0.4,arm_abduction,PM_114,c18,9,22,15,12,2.87
+low fps 5 (jitter),arm_abduction,PM_114,c18,9,22,15,12,2.8694627665677235
+low fps 3 (jitter),arm_abduction,PM_114,c18,9,22,14,11,2.8651047290260663
+noisy landmarks (0.5 cm),arm_abduction,PM_114,c18,9,22,16,12,2.87
+"live combo: x1.5, range 0.6, 5 fps, noise",arm_abduction,PM_114,c18,9,22,13,11,1.9126983581923171
+very low fps 1.5 (slow laptop),arm_abduction,PM_114,c18,9,22,15,12,2.8671076272227336
+"idle, 0.35 cm jitter (false counts)",arm_abduction,PM_114,c18,9,0,0,0,2.87
+real pre-exercise period (false counts),arm_abduction,PM_114,c18,9,0,1,0,0.155
+as recorded (10 fps),arm_vw,PM_115,c17,9,25,28,25,2.3216666666666668
+faster x1.5,arm_vw,PM_115,c17,9,25,26,24,1.547777777777778
+faster x2,arm_vw,PM_115,c17,9,25,26,24,1.1608333333333334
+smaller range 0.6,arm_vw,PM_115,c17,9,25,27,24,2.3216666666666668
+smaller range 0.4,arm_vw,PM_115,c17,9,25,26,23,2.3216666666666668
+low fps 5 (jitter),arm_vw,PM_115,c17,9,25,27,25,2.318519161563537
+low fps 3 (jitter),arm_vw,PM_115,c17,9,25,27,25,2.321405088679434
+noisy landmarks (0.5 cm),arm_vw,PM_115,c17,9,25,27,25,2.3216666666666668
+"live combo: x1.5, range 0.6, 5 fps, noise",arm_vw,PM_115,c17,9,25,26,24,1.5466678522655304
+very low fps 1.5 (slow laptop),arm_vw,PM_115,c17,9,25,27,24,2.31942723533998
+"idle, 0.35 cm jitter (false counts)",arm_vw,PM_115,c17,9,0,0,0,2.3216666666666668
+real pre-exercise period (false counts),arm_vw,PM_115,c17,9,0,0,0,0.10166666666666667
+as recorded (10 fps),arm_vw,PM_115,c18,9,25,29,25,2.3216666666666668
+faster x1.5,arm_vw,PM_115,c18,9,25,26,25,1.547777777777778
+faster x2,arm_vw,PM_115,c18,9,25,26,25,1.1608333333333334
+smaller range 0.6,arm_vw,PM_115,c18,9,25,28,24,2.3216666666666668
+smaller range 0.4,arm_vw,PM_115,c18,9,25,28,24,2.3216666666666668
+low fps 5 (jitter),arm_vw,PM_115,c18,9,25,27,25,2.3215987215362652
+low fps 3 (jitter),arm_vw,PM_115,c18,9,25,29,25,2.3205367102470817
+noisy landmarks (0.5 cm),arm_vw,PM_115,c18,9,25,28,25,2.3216666666666668
+"live combo: x1.5, range 0.6, 5 fps, noise",arm_vw,PM_115,c18,9,25,25,24,1.5459323569682233
+very low fps 1.5 (slow laptop),arm_vw,PM_115,c18,9,25,27,25,2.3099687400783147
+"idle, 0.35 cm jitter (false counts)",arm_vw,PM_115,c18,9,0,0,0,2.3216666666666668
+real pre-exercise period (false counts),arm_vw,PM_115,c18,9,0,0,0,0.10166666666666667
+as recorded (10 fps),leg_abduction,PM_116,c17,9,23,15,15,1.2983333333333333
+faster x1.5,leg_abduction,PM_116,c17,9,23,13,13,0.8655555555555556
+faster x2,leg_abduction,PM_116,c17,9,23,7,7,0.6491666666666667
+smaller range 0.6,leg_abduction,PM_116,c17,9,23,16,14,1.2983333333333333
+smaller range 0.4,leg_abduction,PM_116,c17,9,23,10,7,1.2983333333333333
+low fps 5 (jitter),leg_abduction,PM_116,c17,9,23,15,15,1.2958101383548748
+low fps 3 (jitter),leg_abduction,PM_116,c17,9,23,15,15,1.2953255306437588
+noisy landmarks (0.5 cm),leg_abduction,PM_116,c17,9,23,15,15,1.2983333333333333
+"live combo: x1.5, range 0.6, 5 fps, noise",leg_abduction,PM_116,c17,9,23,12,10,0.8623922040558255
+very low fps 1.5 (slow laptop),leg_abduction,PM_116,c17,9,23,13,13,1.2917784416543752
+"idle, 0.35 cm jitter (false counts)",leg_abduction,PM_116,c17,9,0,0,0,1.2983333333333333
+real pre-exercise period (false counts),leg_abduction,PM_116,c17,9,0,0,0,0.056666666666666664
+as recorded (10 fps),leg_abduction,PM_116,c18,9,23,18,17,1.2983333333333333
+faster x1.5,leg_abduction,PM_116,c18,9,23,17,16,0.8655555555555556
+faster x2,leg_abduction,PM_116,c18,9,23,9,8,0.6491666666666667
+smaller range 0.6,leg_abduction,PM_116,c18,9,23,16,15,1.2983333333333333
+smaller range 0.4,leg_abduction,PM_116,c18,9,23,11,9,1.2983333333333333
+low fps 5 (jitter),leg_abduction,PM_116,c18,9,23,18,17,1.2946241741092541
+low fps 3 (jitter),leg_abduction,PM_116,c18,9,23,18,17,1.296709770707403
+noisy landmarks (0.5 cm),leg_abduction,PM_116,c18,9,23,18,17,1.2983333333333333
+"live combo: x1.5, range 0.6, 5 fps, noise",leg_abduction,PM_116,c18,9,23,13,12,0.8645977050422192
+very low fps 1.5 (slow laptop),leg_abduction,PM_116,c18,9,23,18,17,1.2882363515838984
+"idle, 0.35 cm jitter (false counts)",leg_abduction,PM_116,c18,9,0,0,0,1.2983333333333333
+real pre-exercise period (false counts),leg_abduction,PM_116,c18,9,0,0,0,0.056666666666666664
+as recorded (10 fps),lunge,PM_117a,c17,9,9,9,8,0.6566666666666666
+faster x1.5,lunge,PM_117a,c17,9,9,8,8,0.4377777777777778
+faster x2,lunge,PM_117a,c17,9,9,7,7,0.3283333333333333
+smaller range 0.6,lunge,PM_117a,c17,9,9,9,8,0.6566666666666666
+smaller range 0.4,lunge,PM_117a,c17,9,9,9,8,0.6566666666666666
+low fps 5 (jitter),lunge,PM_117a,c17,9,9,9,8,0.6552008526405776
+low fps 3 (jitter),lunge,PM_117a,c17,9,9,7,7,0.6528137453993186
+noisy landmarks (0.5 cm),lunge,PM_117a,c17,9,9,9,8,0.6566666666666666
+"live combo: x1.5, range 0.6, 5 fps, noise",lunge,PM_117a,c17,9,9,7,7,0.4365123495272115
+very low fps 1.5 (slow laptop),lunge,PM_117a,c17,9,9,8,7,0.6512595676055344
+"idle, 0.35 cm jitter (false counts)",lunge,PM_117a,c17,9,0,0,0,0.6566666666666666
+real pre-exercise period (false counts),lunge,PM_117a,c17,9,0,1,0,0.07666666666666666
+as recorded (10 fps),lunge,PM_117a,c18,9,9,9,9,0.6566666666666666
+faster x1.5,lunge,PM_117a,c18,9,9,8,8,0.4377777777777778
+faster x2,lunge,PM_117a,c18,9,9,6,6,0.3283333333333333
+smaller range 0.6,lunge,PM_117a,c18,9,9,9,9,0.6566666666666666
+smaller range 0.4,lunge,PM_117a,c18,9,9,9,9,0.6566666666666666
+low fps 5 (jitter),lunge,PM_117a,c18,9,9,9,9,0.6554599090164233
+low fps 3 (jitter),lunge,PM_117a,c18,9,9,9,9,0.6540895574613116
+noisy landmarks (0.5 cm),lunge,PM_117a,c18,9,9,9,9,0.6566666666666666
+"live combo: x1.5, range 0.6, 5 fps, noise",lunge,PM_117a,c18,9,9,7,7,0.43662806651225217
+very low fps 1.5 (slow laptop),lunge,PM_117a,c18,9,9,8,8,0.646287292876992
+"idle, 0.35 cm jitter (false counts)",lunge,PM_117a,c18,9,0,0,0,0.6566666666666666
+real pre-exercise period (false counts),lunge,PM_117a,c18,9,0,0,0,0.07666666666666666
+as recorded (10 fps),lunge,PM_117b,c17,9,14,14,14,0.9833333333333333
+faster x1.5,lunge,PM_117b,c17,9,14,14,14,0.6555555555555556
+faster x2,lunge,PM_117b,c17,9,14,14,14,0.49166666666666664
+smaller range 0.6,lunge,PM_117b,c17,9,14,14,14,0.9833333333333333
+smaller range 0.4,lunge,PM_117b,c17,9,14,14,14,0.9833333333333333
+low fps 5 (jitter),lunge,PM_117b,c17,9,14,14,14,0.9822771581408294
+low fps 3 (jitter),lunge,PM_117b,c17,9,14,15,14,0.9811167414868562
+noisy landmarks (0.5 cm),lunge,PM_117b,c17,9,14,14,14,0.9833333333333333
+"live combo: x1.5, range 0.6, 5 fps, noise",lunge,PM_117b,c17,9,14,14,14,0.6535435821817978
+very low fps 1.5 (slow laptop),lunge,PM_117b,c17,9,14,14,14,0.9794211004644218
+"idle, 0.35 cm jitter (false counts)",lunge,PM_117b,c17,9,0,0,0,0.9833333333333333
+as recorded (10 fps),lunge,PM_117b,c18,9,14,14,14,0.9833333333333333
+faster x1.5,lunge,PM_117b,c18,9,14,14,14,0.6555555555555556
+faster x2,lunge,PM_117b,c18,9,14,14,14,0.49166666666666664
+smaller range 0.6,lunge,PM_117b,c18,9,14,14,14,0.9833333333333333
+smaller range 0.4,lunge,PM_117b,c18,9,14,15,14,0.9833333333333333
+low fps 5 (jitter),lunge,PM_117b,c18,9,14,14,14,0.9818230778803022
+low fps 3 (jitter),lunge,PM_117b,c18,9,14,14,14,0.9776961386076946
+noisy landmarks (0.5 cm),lunge,PM_117b,c18,9,14,14,14,0.9833333333333333
+"live combo: x1.5, range 0.6, 5 fps, noise",lunge,PM_117b,c18,9,14,14,14,0.6543746812868204
+very low fps 1.5 (slow laptop),lunge,PM_117b,c18,9,14,14,14,0.9741997940158099
+"idle, 0.35 cm jitter (false counts)",lunge,PM_117b,c18,9,0,0,0,0.9833333333333333
+as recorded (10 fps),squat,PM_118,c17,9,23,23,23,1.3666666666666667
+faster x1.5,squat,PM_118,c17,9,23,23,23,0.9111111111111111
+faster x2,squat,PM_118,c17,9,23,23,23,0.6833333333333333
+smaller range 0.6,squat,PM_118,c17,9,23,23,23,1.3666666666666667
+smaller range 0.4,squat,PM_118,c17,9,23,23,23,1.3666666666666667
+low fps 5 (jitter),squat,PM_118,c17,9,23,23,23,1.3661925186879817
+low fps 3 (jitter),squat,PM_118,c17,9,23,23,23,1.3608452680330163
+noisy landmarks (0.5 cm),squat,PM_118,c17,9,23,23,23,1.3666666666666667
+"live combo: x1.5, range 0.6, 5 fps, noise",squat,PM_118,c17,9,23,23,23,0.9097316073879622
+very low fps 1.5 (slow laptop),squat,PM_118,c17,9,23,23,23,1.3598859546179451
+"idle, 0.35 cm jitter (false counts)",squat,PM_118,c17,9,0,0,0,1.3666666666666667
+real pre-exercise period (false counts),squat,PM_118,c17,9,0,0,0,0.006666666666666667
+as recorded (10 fps),squat,PM_118,c18,9,23,23,23,1.3666666666666667
+faster x1.5,squat,PM_118,c18,9,23,23,23,0.9111111111111111
+faster x2,squat,PM_118,c18,9,23,23,23,0.6833333333333333
+smaller range 0.6,squat,PM_118,c18,9,23,23,23,1.3666666666666667
+smaller range 0.4,squat,PM_118,c18,9,23,24,23,1.3666666666666667
+low fps 5 (jitter),squat,PM_118,c18,9,23,23,23,1.3654690852604208
+low fps 3 (jitter),squat,PM_118,c18,9,23,23,23,1.3644695774188773
+noisy landmarks (0.5 cm),squat,PM_118,c18,9,23,23,23,1.3666666666666667
+"live combo: x1.5, range 0.6, 5 fps, noise",squat,PM_118,c18,9,23,23,23,0.9104006211401762
+very low fps 1.5 (slow laptop),squat,PM_118,c18,9,23,23,23,1.3666107424636338
+"idle, 0.35 cm jitter (false counts)",squat,PM_118,c18,9,0,0,0,1.3666666666666667
+real pre-exercise period (false counts),squat,PM_118,c18,9,0,0,0,0.006666666666666667
+as recorded (10 fps),pushup_table,PM_119,c17,9,11,12,11,0.8416666666666667
+faster x1.5,pushup_table,PM_119,c17,9,11,12,11,0.5611111111111111
+faster x2,pushup_table,PM_119,c17,9,11,12,11,0.42083333333333334
+smaller range 0.6,pushup_table,PM_119,c17,9,11,13,11,0.8416666666666667
+smaller range 0.4,pushup_table,PM_119,c17,9,11,14,11,0.8416666666666667
+low fps 5 (jitter),pushup_table,PM_119,c17,9,11,12,11,0.8411699263403397
+low fps 3 (jitter),pushup_table,PM_119,c17,9,11,11,10,0.8379890668971507
+noisy landmarks (0.5 cm),pushup_table,PM_119,c17,9,11,12,11,0.8416666666666667
+"live combo: x1.5, range 0.6, 5 fps, noise",pushup_table,PM_119,c17,9,11,11,10,0.5582371681458609
+very low fps 1.5 (slow laptop),pushup_table,PM_119,c17,9,11,10,10,0.8354362783457308
+"idle, 0.35 cm jitter (false counts)",pushup_table,PM_119,c17,9,0,0,0,0.8416666666666667
+real pre-exercise period (false counts),pushup_table,PM_119,c17,9,0,1,0,0.09
+as recorded (10 fps),pushup_table,PM_119,c18,9,11,16,11,0.8416666666666667
+faster x1.5,pushup_table,PM_119,c18,9,11,12,11,0.5611111111111111
+faster x2,pushup_table,PM_119,c18,9,11,11,10,0.42083333333333334
+smaller range 0.6,pushup_table,PM_119,c18,9,11,16,11,0.8416666666666667
+smaller range 0.4,pushup_table,PM_119,c18,9,11,12,7,0.8416666666666667
+low fps 5 (jitter),pushup_table,PM_119,c18,9,11,15,11,0.8380804754315395
+low fps 3 (jitter),pushup_table,PM_119,c18,9,11,15,11,0.8406039038027766
+noisy landmarks (0.5 cm),pushup_table,PM_119,c18,9,11,15,11,0.8416666666666667
+"live combo: x1.5, range 0.6, 5 fps, noise",pushup_table,PM_119,c18,9,11,12,10,0.5577897680654498
+very low fps 1.5 (slow laptop),pushup_table,PM_119,c18,9,11,15,11,0.8383547299204895
+"idle, 0.35 cm jitter (false counts)",pushup_table,PM_119,c18,9,0,0,0,0.8416666666666667
+real pre-exercise period (false counts),pushup_table,PM_119,c18,9,0,1,0,0.09
+as recorded (10 fps),pushup_table,PM_121,c17,7,11,13,11,0.9466666666666667
+faster x1.5,pushup_table,PM_121,c17,7,11,13,11,0.6311111111111111
+faster x2,pushup_table,PM_121,c17,7,11,12,11,0.47333333333333333
+smaller range 0.6,pushup_table,PM_121,c17,7,11,13,11,0.9466666666666667
+smaller range 0.4,pushup_table,PM_121,c17,7,11,14,11,0.9466666666666667
+low fps 5 (jitter),pushup_table,PM_121,c17,7,11,13,11,0.943180348402776
+low fps 3 (jitter),pushup_table,PM_121,c17,7,11,13,11,0.9441920694799676
+noisy landmarks (0.5 cm),pushup_table,PM_121,c17,7,11,13,11,0.9466666666666667
+"live combo: x1.5, range 0.6, 5 fps, noise",pushup_table,PM_121,c17,7,11,13,11,0.629998158153641
+very low fps 1.5 (slow laptop),pushup_table,PM_121,c17,7,11,12,11,0.94272299281679
+"idle, 0.35 cm jitter (false counts)",pushup_table,PM_121,c17,7,0,0,0,0.9466666666666667
+real pre-exercise period (false counts),pushup_table,PM_121,c17,7,0,1,0,0.04
+as recorded (10 fps),pushup_table,PM_121,c18,7,11,13,11,0.9466666666666667
+faster x1.5,pushup_table,PM_121,c18,7,11,12,11,0.6311111111111111
+faster x2,pushup_table,PM_121,c18,7,11,11,11,0.47333333333333333
+smaller range 0.6,pushup_table,PM_121,c18,7,11,10,8,0.9466666666666667
+smaller range 0.4,pushup_table,PM_121,c18,7,11,8,6,0.9466666666666667
+low fps 5 (jitter),pushup_table,PM_121,c18,7,11,13,11,0.9450577098371268
+low fps 3 (jitter),pushup_table,PM_121,c18,7,11,13,11,0.9454561816205395
+noisy landmarks (0.5 cm),pushup_table,PM_121,c18,7,11,13,11,0.9466666666666667
+"live combo: x1.5, range 0.6, 5 fps, noise",pushup_table,PM_121,c18,7,11,9,7,0.6294247077867529
+very low fps 1.5 (slow laptop),pushup_table,PM_121,c18,7,11,11,11,0.9424767764237647
+"idle, 0.35 cm jitter (false counts)",pushup_table,PM_121,c18,7,0,0,0,0.9466666666666667
+real pre-exercise period (false counts),pushup_table,PM_121,c18,7,0,0,0,0.04
+as recorded (10 fps),arm_abduction,PM_122,c17,7,20,21,20,2.0766666666666667
+faster x1.5,arm_abduction,PM_122,c17,7,20,21,20,1.3844444444444446
+faster x2,arm_abduction,PM_122,c17,7,20,21,20,1.0383333333333333
+smaller range 0.6,arm_abduction,PM_122,c17,7,20,21,20,2.0766666666666667
+smaller range 0.4,arm_abduction,PM_122,c17,7,20,24,19,2.0766666666666667
+low fps 5 (jitter),arm_abduction,PM_122,c17,7,20,21,20,2.0751027592384013
+low fps 3 (jitter),arm_abduction,PM_122,c17,7,20,21,20,2.070542060011101
+noisy landmarks (0.5 cm),arm_abduction,PM_122,c17,7,20,21,20,2.0766666666666667
+"live combo: x1.5, range 0.6, 5 fps, noise",arm_abduction,PM_122,c17,7,20,21,20,1.3820301425092987
+very low fps 1.5 (slow laptop),arm_abduction,PM_122,c17,7,20,21,20,2.0718788551387304
+"idle, 0.35 cm jitter (false counts)",arm_abduction,PM_122,c17,7,0,0,0,2.0766666666666667
+real pre-exercise period (false counts),arm_abduction,PM_122,c17,7,0,0,0,0.03833333333333333
+as recorded (10 fps),arm_abduction,PM_122,c18,7,20,18,17,2.0766666666666667
+faster x1.5,arm_abduction,PM_122,c18,7,20,16,15,1.3844444444444446
+faster x2,arm_abduction,PM_122,c18,7,20,15,14,1.0383333333333333
+smaller range 0.6,arm_abduction,PM_122,c18,7,20,16,15,2.0766666666666667
+smaller range 0.4,arm_abduction,PM_122,c18,7,20,16,15,2.0766666666666667
+low fps 5 (jitter),arm_abduction,PM_122,c18,7,20,19,17,2.0744052870909737
+low fps 3 (jitter),arm_abduction,PM_122,c18,7,20,19,18,2.073279278724069
+noisy landmarks (0.5 cm),arm_abduction,PM_122,c18,7,20,21,19,2.0766666666666667
+"live combo: x1.5, range 0.6, 5 fps, noise",arm_abduction,PM_122,c18,7,20,15,14,1.3822315187274865
+very low fps 1.5 (slow laptop),arm_abduction,PM_122,c18,7,20,16,15,2.0680506175252256
+"idle, 0.35 cm jitter (false counts)",arm_abduction,PM_122,c18,7,0,0,0,2.0766666666666667
+real pre-exercise period (false counts),arm_abduction,PM_122,c18,7,0,0,0,0.03833333333333333
+as recorded (10 fps),arm_vw,PM_123,c17,7,24,30,24,2.435
+faster x1.5,arm_vw,PM_123,c17,7,24,27,24,1.6233333333333333
+faster x2,arm_vw,PM_123,c17,7,24,26,24,1.2175
+smaller range 0.6,arm_vw,PM_123,c17,7,24,30,24,2.435
+smaller range 0.4,arm_vw,PM_123,c17,7,24,29,23,2.435
+low fps 5 (jitter),arm_vw,PM_123,c17,7,24,29,24,2.4310462211841757
+low fps 3 (jitter),arm_vw,PM_123,c17,7,24,28,24,2.433336915998257
+noisy landmarks (0.5 cm),arm_vw,PM_123,c17,7,24,30,24,2.435
+"live combo: x1.5, range 0.6, 5 fps, noise",arm_vw,PM_123,c17,7,24,29,24,1.6205342023570901
+very low fps 1.5 (slow laptop),arm_vw,PM_123,c17,7,24,28,24,2.4244773092605034
+"idle, 0.35 cm jitter (false counts)",arm_vw,PM_123,c17,7,0,0,0,2.435
+real pre-exercise period (false counts),arm_vw,PM_123,c17,7,0,1,0,0.11333333333333333
+as recorded (10 fps),arm_vw,PM_123,c18,7,24,26,20,2.435
+faster x1.5,arm_vw,PM_123,c18,7,24,24,20,1.6233333333333333
+faster x2,arm_vw,PM_123,c18,7,24,22,20,1.2175
+smaller range 0.6,arm_vw,PM_123,c18,7,24,29,24,2.435
+smaller range 0.4,arm_vw,PM_123,c18,7,24,29,24,2.435
+low fps 5 (jitter),arm_vw,PM_123,c18,7,24,26,20,2.4339726778959436
+low fps 3 (jitter),arm_vw,PM_123,c18,7,24,26,21,2.432468584688666
+noisy landmarks (0.5 cm),arm_vw,PM_123,c18,7,24,26,20,2.435
+"live combo: x1.5, range 0.6, 5 fps, noise",arm_vw,PM_123,c18,7,24,28,24,1.6196685318380948
+very low fps 1.5 (slow laptop),arm_vw,PM_123,c18,7,24,27,23,2.4347181238334343
+"idle, 0.35 cm jitter (false counts)",arm_vw,PM_123,c18,7,0,0,0,2.435
+real pre-exercise period (false counts),arm_vw,PM_123,c18,7,0,1,0,0.11333333333333333
+as recorded (10 fps),leg_abduction,PM_124,c17,7,20,14,13,1.8466666666666667
+faster x1.5,leg_abduction,PM_124,c17,7,20,12,11,1.2311111111111113
+faster x2,leg_abduction,PM_124,c17,7,20,12,11,0.9233333333333333
+smaller range 0.6,leg_abduction,PM_124,c17,7,20,15,14,1.8466666666666667
+smaller range 0.4,leg_abduction,PM_124,c17,7,20,5,3,1.8466666666666667
+low fps 5 (jitter),leg_abduction,PM_124,c17,7,20,12,11,1.846284867282318
+low fps 3 (jitter),leg_abduction,PM_124,c17,7,20,14,13,1.8451378021370877
+noisy landmarks (0.5 cm),leg_abduction,PM_124,c17,7,20,14,13,1.8466666666666667
+"live combo: x1.5, range 0.6, 5 fps, noise",leg_abduction,PM_124,c17,7,20,14,13,1.230229548482361
+very low fps 1.5 (slow laptop),leg_abduction,PM_124,c17,7,20,11,10,1.83750678458162
+"idle, 0.35 cm jitter (false counts)",leg_abduction,PM_124,c17,7,0,0,0,1.8466666666666667
+real pre-exercise period (false counts),leg_abduction,PM_124,c17,7,0,0,0,0.10166666666666667
+as recorded (10 fps),leg_abduction,PM_124,c18,7,20,23,20,1.8466666666666667
+faster x1.5,leg_abduction,PM_124,c18,7,20,21,19,1.2311111111111113
+faster x2,leg_abduction,PM_124,c18,7,20,21,19,0.9233333333333333
+smaller range 0.6,leg_abduction,PM_124,c18,7,20,20,18,1.8466666666666667
+smaller range 0.4,leg_abduction,PM_124,c18,7,20,9,5,1.8466666666666667
+low fps 5 (jitter),leg_abduction,PM_124,c18,7,20,22,20,1.8459196215629956
+low fps 3 (jitter),leg_abduction,PM_124,c18,7,20,22,19,1.8451672645153125
+noisy landmarks (0.5 cm),leg_abduction,PM_124,c18,7,20,23,20,1.8466666666666667
+"live combo: x1.5, range 0.6, 5 fps, noise",leg_abduction,PM_124,c18,7,20,19,17,1.2277943966415295
+very low fps 1.5 (slow laptop),leg_abduction,PM_124,c18,7,20,23,20,1.8396214833313251
+"idle, 0.35 cm jitter (false counts)",leg_abduction,PM_124,c18,7,0,0,0,1.8466666666666667
+real pre-exercise period (false counts),leg_abduction,PM_124,c18,7,0,1,0,0.10166666666666667
+as recorded (10 fps),lunge,PM_125,c17,7,20,17,17,1.7483333333333333
+faster x1.5,lunge,PM_125,c17,7,20,17,17,1.1655555555555555
+faster x2,lunge,PM_125,c17,7,20,17,17,0.8741666666666666
+smaller range 0.6,lunge,PM_125,c17,7,20,17,17,1.7483333333333333
+smaller range 0.4,lunge,PM_125,c17,7,20,21,20,1.7483333333333333
+low fps 5 (jitter),lunge,PM_125,c17,7,20,17,17,1.7474278913934578
+low fps 3 (jitter),lunge,PM_125,c17,7,20,17,17,1.7454334857820097
+noisy landmarks (0.5 cm),lunge,PM_125,c17,7,20,17,17,1.7483333333333333
+"live combo: x1.5, range 0.6, 5 fps, noise",lunge,PM_125,c17,7,20,17,17,1.1628988520439067
+very low fps 1.5 (slow laptop),lunge,PM_125,c17,7,20,17,17,1.7470509185633079
+"idle, 0.35 cm jitter (false counts)",lunge,PM_125,c17,7,0,0,0,1.7483333333333333
+real pre-exercise period (false counts),lunge,PM_125,c17,7,0,0,0,0.07666666666666666
+as recorded (10 fps),lunge,PM_125,c18,7,20,21,20,1.7483333333333333
+faster x1.5,lunge,PM_125,c18,7,20,21,20,1.1655555555555555
+faster x2,lunge,PM_125,c18,7,20,20,20,0.8741666666666666
+smaller range 0.6,lunge,PM_125,c18,7,20,21,20,1.7483333333333333
+smaller range 0.4,lunge,PM_125,c18,7,20,22,20,1.7483333333333333
+low fps 5 (jitter),lunge,PM_125,c18,7,20,21,20,1.7466672757092043
+low fps 3 (jitter),lunge,PM_125,c18,7,20,21,20,1.7480931201977992
+noisy landmarks (0.5 cm),lunge,PM_125,c18,7,20,21,20,1.7483333333333333
+"live combo: x1.5, range 0.6, 5 fps, noise",lunge,PM_125,c18,7,20,20,20,1.1640240052655049
+very low fps 1.5 (slow laptop),lunge,PM_125,c18,7,20,21,20,1.7433530156104633
+"idle, 0.35 cm jitter (false counts)",lunge,PM_125,c18,7,0,0,0,1.7483333333333333
+real pre-exercise period (false counts),lunge,PM_125,c18,7,0,0,0,0.07666666666666666
+as recorded (10 fps),squat,PM_126,c17,7,20,18,18,1.8883333333333334
+faster x1.5,squat,PM_126,c17,7,20,18,18,1.2588888888888887
+faster x2,squat,PM_126,c17,7,20,18,18,0.9441666666666667
+smaller range 0.6,squat,PM_126,c17,7,20,18,18,1.8883333333333334
+smaller range 0.4,squat,PM_126,c17,7,20,18,18,1.8883333333333334
+low fps 5 (jitter),squat,PM_126,c17,7,20,18,18,1.8881014451824187
+low fps 3 (jitter),squat,PM_126,c17,7,20,18,18,1.8877397651984533
+noisy landmarks (0.5 cm),squat,PM_126,c17,7,20,18,18,1.8883333333333334
+"live combo: x1.5, range 0.6, 5 fps, noise",squat,PM_126,c17,7,20,18,18,1.2578689147638316
+very low fps 1.5 (slow laptop),squat,PM_126,c17,7,20,19,19,1.87925914480475
+"idle, 0.35 cm jitter (false counts)",squat,PM_126,c17,7,0,0,0,1.8883333333333334
+real pre-exercise period (false counts),squat,PM_126,c17,7,0,0,0,0.10166666666666667
+as recorded (10 fps),squat,PM_126,c18,7,20,20,20,1.8883333333333334
+faster x1.5,squat,PM_126,c18,7,20,20,20,1.2588888888888887
+faster x2,squat,PM_126,c18,7,20,20,20,0.9441666666666667
+smaller range 0.6,squat,PM_126,c18,7,20,20,20,1.8883333333333334
+smaller range 0.4,squat,PM_126,c18,7,20,19,19,1.8883333333333334
+low fps 5 (jitter),squat,PM_126,c18,7,20,20,20,1.8861294671721744
+low fps 3 (jitter),squat,PM_126,c18,7,20,20,20,1.8845467782902328
+noisy landmarks (0.5 cm),squat,PM_126,c18,7,20,20,20,1.8883333333333334
+"live combo: x1.5, range 0.6, 5 fps, noise",squat,PM_126,c18,7,20,20,20,1.2579007636665764
+very low fps 1.5 (slow laptop),squat,PM_126,c18,7,20,20,20,1.8809401920604167
+"idle, 0.35 cm jitter (false counts)",squat,PM_126,c18,7,0,0,0,1.8883333333333334
+real pre-exercise period (false counts),squat,PM_126,c18,7,0,0,0,0.10166666666666667

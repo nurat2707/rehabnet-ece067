@@ -17,7 +17,7 @@ sys.path.insert(0, ROOT)
 from rehabnet.core.angles import ANGLE_NAMES  # noqa: E402
 from rehabnet.core.exercises import EXERCISES, angle_index  # noqa: E402
 from rehabnet.core.pipeline import label_segments, segment_stream  # noqa: E402
-from rehabnet.core.reps import thresholds_from_reps  # noqa: E402
+from rehabnet.core.reps import LIVE_TAU, thresholds_from_reps  # noqa: E402
 from rehabnet.core.scoring import ReferenceModel  # noqa: E402
 
 OUT = os.path.join(ROOT, "app", "data", "references")
@@ -75,6 +75,7 @@ def demo_clip(exn, rep):
 
 
 def main():
+    media = "--no-media" not in sys.argv   # --no-media: keep the existing demonstration clips
     os.makedirs(OUT, exist_ok=True)
     d = pickle.load(open(os.path.join(ROOT, "data", "processed", "rehab24_reps.pkl"), "rb"))
     reps, streams = d["reps"], d["streams"]
@@ -92,7 +93,7 @@ def main():
                    and r["side"] == ("r" if side == "l" else "l")]
             use_mirror = len(own) < 20
             idx = angle_index(ex.count_angle, side)
-            th = thresholds_from_reps([np.nanmean(r[:, idx], 1) for r in (own + mir if use_mirror else own)])
+            th = thresholds_from_reps([np.nanmean(r[:, idx], 1) for r in (own + mir if use_mirror else own)], tau=LIVE_TAU)
             # 2) references = correct repetitions cut by the live counter itself (same boundaries as in the app)
             src = []
             for st in streams:
@@ -110,6 +111,8 @@ def main():
                         open(os.path.join(OUT, key + ".pkl"), "wb"))
             index[key] = dict(n=len(src), mirrored=use_mirror, rest=th.rest, peak=th.peak)
             print(key, len(src), "mirrored" if use_mirror else "", f"rest {th.rest:.0f} peak {th.peak:.0f}")
+        if not media:
+            continue
         # demo clip: a correct, front-view repetition with a typical length
         cands = [r for r in reps if r["exercise"] == exn and r["correct"] and r["view"] == "front"]
         cands.sort(key=lambda r: abs(len(r["mp"]) - np.median([len(c["mp"]) for c in cands])))

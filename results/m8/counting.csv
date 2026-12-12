@@ -1,0 +1,6 @@
+,condition,custom,builtin,custom_precision,builtin_precision
+0,as recorded (10 fps),0.9189,0.9482,0.9047,0.9121
+1,"live combo: x1.5, range 0.6, 5 fps, noise",0.8366,0.8689,0.9132,0.9132
+2,very low fps 1.5 (slow laptop),0.8963,0.9282,0.9181,0.92
+3,"idle, 0.35 cm jitter (false counts)",0.1465,0.0145,,
+4,real pre-exercise period (false counts),3.5171,3.583,,

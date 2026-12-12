@@ -6,10 +6,18 @@ app/data/secrets.json
 app/data/*.db
 app/data/*.pem
 app/data/DEMO_ACCOUNTS.md
+# models built from doctors' recordings (personal data; rebuilt from the encrypted recordings)
+app/data/custom/
 # large data (re-downloadable, see README)
 data/rehab24_6/
 data/mp_rehab24/
 data/processed/rehab24_reps.pkl
+data/processed/rehab24_signals.pkl
+data/processed/m6_segments_v1.pkl
+data/processed/m9_scaled_signals.pkl
+data/processed/m9_folds.pkl
+data/processed/m8_injected_signals.pkl
+data/processed/m8_jobs.pkl
 app/web/media/samples/*.mp4
 kaggle/out_*/
 kaggle/*/*.py

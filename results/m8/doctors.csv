@@ -1,0 +1,71 @@
+doctor,exercise,person,view,n_stated,n_found,gates_ok,main,key_angles,still,cue
+PM_000_c17,arm_abduction,1,front,5,5,True,r_shoulder,S_shoulder+O_elbow+S_elbow+trunk_lean,trunk_lean+S_hip+O_knee+S_knee,"('{s}_wrist_up', 'range')"
+PM_001_c17,arm_abduction,1,front,5,5,True,r_shoulder,S_shoulder+S_elbow+trunk_lean,trunk_lean+O_elbow+O_hip+S_hip,"('{s}_elbow_up', 'range')"
+PM_003_c17,arm_vw,1,front,5,5,True,l_shoulder+r_shoulder,l_shoulder+r_shoulder+l_elbow+r_elbow+trunk_lean,trunk_lean+l_hip+r_hip+l_knee,None
+PM_004_c17,arm_vw,1,half-profile,5,5,True,l_shoulder+r_shoulder,l_shoulder+r_shoulder+r_elbow+l_elbow+trunk_lean,trunk_lean+l_hip+r_hip+l_knee,None
+PM_004_c18,arm_vw,1,half-profile,5,5,True,r_shoulder+l_shoulder,r_shoulder+l_shoulder+r_elbow+l_elbow+trunk_lean,trunk_lean+l_hip+r_hip+l_knee,None
+PM_005_c17,leg_abduction,1,front,5,5,True,r_hip+thigh_spread,S_hip+thigh_spread+hip_abd_S+trunk_lean,trunk_lean+O_elbow+S_elbow+S_shoulder,"('{s}_ankle_out', 'range')"
+PM_006_c17,leg_abduction,1,half-profile,5,5,False,r_knee+thigh_spread,S_knee+thigh_spread+O_shoulder+trunk_lean,trunk_lean+S_elbow+S_shoulder+O_hip,"('{s}_knee_fwd', 'mean')"
+PM_006_c18,leg_abduction,1,half-profile,5,5,True,r_hip+thigh_spread,S_hip+thigh_spread+hip_abd_S+O_hip+trunk_lean,trunk_lean+O_elbow+S_elbow+O_shoulder,"('{s}_knee', 'mean')"
+PM_008_c17,squat,1,front,16,16,True,l_knee+l_hip,l_knee+l_hip+l_shoulder+thigh_spread+hip_abd_l+trunk_lean,trunk_lean,None
+PM_010_c18,pushup_table,1,front,6,7,False,r_elbow,r_elbow+l_hip+l_elbow+trunk_lean,trunk_lean+l_shoulder+r_shoulder+l_knee,None
+PM_011_c18,pushup_table,2,front,5,5,True,r_elbow+r_shoulder,r_elbow+r_shoulder+l_shoulder+l_elbow+trunk_lean,trunk_lean+l_hip+r_hip+l_knee,None
+PM_012_c17,arm_abduction,2,front,5,5,True,r_shoulder,S_shoulder+trunk_lean,trunk_lean+O_hip+S_hip+O_knee,"('{s}_elbow_out', 'range')"
+PM_014_c17,arm_vw,2,front,5,5,True,l_shoulder+l_elbow,l_shoulder+l_elbow+r_shoulder+r_elbow+trunk_lean,trunk_lean+l_hip+r_hip+l_knee,None
+PM_016_c17,arm_abduction,2,half-profile,5,5,True,r_shoulder,S_shoulder+O_shoulder+O_elbow+trunk_lean,trunk_lean+S_elbow+O_hip+S_hip,"('{s}_arm_plane', 'mean')"
+PM_016_c18,arm_abduction,2,half-profile,5,5,True,r_shoulder,S_shoulder+S_elbow+trunk_lean,trunk_lean+O_elbow+O_shoulder+O_hip,"('{s}_knee', 'mean')"
+PM_018_c17,leg_abduction,2,front,5,5,True,r_hip+hip_abd_r,S_hip+hip_abd_S+thigh_spread+trunk_lean,trunk_lean+O_elbow+S_elbow+O_shoulder,"('{s}_ankle_out', 'range')"
+PM_020_c17,leg_abduction,2,half-profile,6,6,True,r_knee,S_knee+thigh_spread+S_hip+hip_abd_S+trunk_lean,trunk_lean+O_elbow+S_elbow+O_shoulder,"('{s}_knee_over_toe', 'mean')"
+PM_020_c18,leg_abduction,2,half-profile,6,6,True,thigh_spread,thigh_spread+hip_abd_S+S_hip+trunk_lean,trunk_lean+O_elbow+S_elbow+O_shoulder,"('{s}_wrist_up', 'mean')"
+PM_021_c17,lunge,2,front,5,5,False,r_hip+r_knee,S_hip+S_knee+O_knee+thigh_spread+hip_abd_S+trunk_lean,trunk_lean+O_hip+hip_abd_O,"('{s}_knee_fwd', 'mean')"
+PM_022_c17,squat,2,front,21,21,True,r_knee+l_knee,r_knee+l_knee+r_hip+hip_abd_r+l_hip+trunk_lean,trunk_lean+l_elbow+r_elbow,None
+PM_023_c17,arm_abduction,3,front,5,5,True,r_shoulder,S_shoulder+O_shoulder+trunk_lean,trunk_lean+O_hip+S_hip+O_knee,"('{s}_elbow_up', 'range')"
+PM_024_c17,arm_abduction,3,half-profile,5,5,True,r_shoulder,S_shoulder+O_shoulder+S_elbow+trunk_lean,trunk_lean+O_elbow+O_hip+O_knee,"('{s}_knee_fwd', 'mean')"
+PM_024_c18,arm_abduction,3,half-profile,5,5,True,r_shoulder,S_shoulder+S_elbow+trunk_lean,trunk_lean+O_elbow+O_shoulder+O_hip,"('{s}_elbow_up', 'range')"
+PM_025_c17,arm_vw,3,front,5,5,True,l_elbow+l_shoulder,l_elbow+l_shoulder+r_shoulder+r_elbow+r_hip+trunk_lean,trunk_lean+l_knee+r_knee+hip_abd_l,None
+PM_026_c17,arm_vw,3,half-profile,5,5,False,r_elbow+l_shoulder,r_elbow+l_shoulder+l_elbow+r_shoulder+l_knee+trunk_lean,trunk_lean+r_hip+r_knee+hip_abd_r,None
+PM_026_c18,arm_vw,3,half-profile,5,6,False,r_shoulder+l_shoulder,r_shoulder+l_shoulder+l_elbow+r_elbow+trunk_lean,trunk_lean+l_hip+r_hip+l_knee,None
+PM_027_c17,leg_abduction,3,front,5,5,True,r_hip+thigh_spread,S_hip+thigh_spread+hip_abd_S+trunk_lean,trunk_lean+O_elbow+O_shoulder+S_shoulder,"('{s}_wrist_up', 'mean')"
+PM_029_c17,squat,3,front,5,5,True,r_knee+l_knee,r_knee+l_knee+r_hip+l_hip+hip_abd_r+trunk_lean,trunk_lean,None
+PM_030_c18,pushup_table,3,front,5,5,True,r_elbow+r_shoulder,r_elbow+r_shoulder+trunk_lean,trunk_lean+l_hip+r_hip+r_knee,None
+PM_031_c18,pushup_table,4,front,5,6,False,r_elbow,r_elbow+trunk_lean,trunk_lean+l_hip+r_hip+l_knee,None
+PM_032_c17,arm_abduction,4,front,6,6,True,r_shoulder,S_shoulder+O_shoulder+trunk_lean,trunk_lean+O_elbow+O_hip+S_hip,"('{s}_heel_lift', 'mean')"
+PM_033_c17,arm_vw,4,front,6,6,True,l_shoulder,l_shoulder+l_elbow+r_elbow+r_shoulder+trunk_lean,trunk_lean+l_hip+r_hip+l_knee,None
+PM_034_c17,leg_abduction,4,front,5,5,True,r_hip+thigh_spread,S_hip+thigh_spread+hip_abd_S+trunk_lean,trunk_lean+O_elbow+S_elbow+O_shoulder,"('{s}_ankle_out', 'mean')"
+PM_035_c17,leg_abduction,4,half-profile,6,6,True,r_hip+hip_abd_r,S_hip+hip_abd_S+S_elbow+thigh_spread+O_hip+trunk_lean,trunk_lean+S_shoulder+O_knee+S_knee,"('{s}_knee_out', 'mean')"
+PM_035_c18,leg_abduction,4,half-profile,6,6,True,r_hip+hip_abd_r,S_hip+hip_abd_S+thigh_spread+trunk_lean,trunk_lean+O_elbow+O_shoulder+S_shoulder,"('{s}_ankle_out', 'mean')"
+PM_037_c17,lunge,4,front,5,5,True,thigh_spread+r_knee,thigh_spread+S_knee+S_elbow+S_hip+O_shoulder+trunk_lean,trunk_lean+S_shoulder+O_hip+hip_abd_O,"('{s}_ankle_fwd', 'mean')"
+PM_038_c17,squat,4,front,16,16,True,hip_abd_r+r_hip,hip_abd_r+r_hip+hip_abd_l+r_knee+l_knee+trunk_lean,trunk_lean+l_elbow,None
+PM_039_c17,arm_abduction,5,front,5,5,True,r_shoulder,S_shoulder+O_shoulder+trunk_lean,trunk_lean+O_elbow+O_hip+S_hip,"('{s}_elbow_up', 'mean')"
+PM_040_c17,arm_vw,5,front,5,5,False,l_shoulder+r_shoulder,l_shoulder+r_shoulder+l_elbow+r_elbow+trunk_lean,trunk_lean+l_hip+l_knee+r_knee,None
+PM_041_c17,leg_abduction,5,front,6,6,True,thigh_spread+r_knee,thigh_spread+S_knee+S_elbow+trunk_lean,trunk_lean+O_elbow+O_shoulder+S_shoulder,"('{s}_elbow_fwd', 'mean')"
+PM_042_c17,lunge,5,front,7,7,True,r_knee+l_knee,S_knee+O_knee+thigh_spread+S_hip+O_shoulder+trunk_lean,trunk_lean+O_hip+hip_abd_O,"('{s}_elbow_out', 'mean')"
+PM_043_c17,squat,5,front,5,5,False,r_knee+r_hip,r_knee+r_hip+l_hip+l_knee+thigh_spread+trunk_lean,trunk_lean,None
+PM_045_c18,pushup_table,10,front,5,5,True,r_elbow+r_shoulder,r_elbow+r_shoulder+trunk_lean,trunk_lean+l_shoulder+l_hip+r_hip,None
+PM_101_c17,arm_abduction,6,half-profile,5,5,True,r_shoulder,S_shoulder+trunk_lean,trunk_lean+O_elbow+O_hip+S_hip,"('{s}_wrist_up', 'range')"
+PM_101_c18,arm_abduction,6,half-profile,5,5,True,r_shoulder,S_shoulder+S_elbow+trunk_lean,trunk_lean+O_elbow+O_shoulder+O_hip,"('{s}_elbow_up', 'range')"
+PM_102_c17,arm_vw,6,front,6,6,True,l_shoulder+r_shoulder,l_shoulder+r_shoulder+r_elbow+l_elbow+trunk_lean,trunk_lean+l_hip+r_hip+l_knee,None
+PM_103_c17,leg_abduction,6,front,8,8,True,thigh_spread+r_knee,thigh_spread+S_knee+S_hip+hip_abd_S+trunk_lean,trunk_lean+O_elbow+S_elbow+O_shoulder,"('{s}_ankle_out', 'mean')"
+PM_104_c17,lunge,6,front,5,5,True,r_hip+thigh_spread,S_hip+thigh_spread+S_knee+O_knee+O_shoulder+trunk_lean,trunk_lean+O_hip+hip_abd_O+hip_abd_S,"('{s}_ankle_fwd', 'mean')"
+PM_105_c17,squat,6,front,10,10,True,hip_abd_r+r_hip,hip_abd_r+r_hip+hip_abd_l+r_knee+l_hip+trunk_lean,trunk_lean+l_elbow,None
+PM_107_c18,pushup_table,6,front,5,5,True,r_elbow,r_elbow+l_elbow+r_knee+r_hip+trunk_lean,trunk_lean+l_shoulder+l_knee+hip_abd_l,None
+PM_108_c18,pushup_table,8,front,5,5,True,r_elbow+l_elbow,r_elbow+l_elbow+trunk_lean,trunk_lean+l_hip+r_hip+l_knee,None
+PM_109_c17,arm_abduction,8,front,5,5,True,r_shoulder,S_shoulder+trunk_lean,trunk_lean+O_elbow+O_hip+S_hip,"('{s}_wrist_out', 'mean')"
+PM_111_c17,leg_abduction,8,front,8,8,True,r_hip+thigh_spread,S_hip+thigh_spread+hip_abd_S+S_elbow+trunk_lean,trunk_lean+O_elbow+O_shoulder+S_shoulder,"('{s}_wrist_fwd', 'mean')"
+PM_112_c17,lunge,8,front,7,7,True,hip_abd_r+l_knee,hip_abd_S+O_knee+S_knee+S_hip+thigh_spread+trunk_lean,trunk_lean+O_elbow+S_shoulder+hip_abd_O,"('{s}_ankle_fwd', 'mean')"
+PM_113_c17,squat,8,front,12,12,True,hip_abd_r+hip_abd_l,hip_abd_r+hip_abd_l+r_hip+l_shoulder+l_hip+trunk_lean,trunk_lean,None
+PM_114_c17,arm_abduction,9,front,6,6,True,r_shoulder,S_shoulder+O_shoulder+trunk_lean,trunk_lean+O_hip+S_hip+O_knee,"('{s}_elbow_out', 'mean')"
+PM_115_c17,arm_vw,9,front,9,9,True,l_shoulder+r_shoulder,l_shoulder+r_shoulder+r_elbow+l_elbow+trunk_lean,trunk_lean+l_hip+r_hip+l_knee,None
+PM_116_c17,leg_abduction,9,front,5,5,True,r_hip,S_hip+hip_abd_S+thigh_spread+trunk_lean,trunk_lean+O_elbow+S_elbow+O_shoulder,"('{s}_knee', 'mean')"
+PM_117a_c17,lunge,9,front,6,6,True,r_hip+thigh_spread,S_hip+thigh_spread+S_knee+O_elbow+O_shoulder+trunk_lean,trunk_lean+S_shoulder+O_hip+hip_abd_O,"('{s}_ankle_fwd', 'mean')"
+PM_117b_c17,lunge,9,front,6,6,True,l_knee+r_knee,O_knee+S_knee+O_elbow+S_hip+trunk_lean,trunk_lean+hip_abd_O+hip_abd_S,"('{s}_ankle_fwd', 'mean')"
+PM_118_c17,squat,9,front,18,18,True,r_hip+l_hip,r_hip+l_hip+hip_abd_r+l_shoulder+l_knee+trunk_lean,trunk_lean+l_elbow+r_elbow,None
+PM_119_c18,pushup_table,9,front,5,5,True,r_elbow+l_elbow,r_elbow+l_elbow+l_shoulder+r_shoulder+trunk_lean,trunk_lean+l_hip+r_hip+l_knee,None
+PM_121_c18,pushup_table,7,front,6,6,True,r_elbow+l_elbow,r_elbow+l_elbow+r_hip+trunk_lean,trunk_lean+l_shoulder+r_shoulder+l_knee,None
+PM_122_c17,arm_abduction,7,front,5,5,True,r_shoulder,S_shoulder+trunk_lean,trunk_lean+S_hip+O_knee+S_knee,"('{s}_wrist_up', 'range')"
+PM_123_c17,arm_vw,7,half-profile,6,6,True,l_shoulder+r_shoulder,l_shoulder+r_shoulder+l_elbow+r_elbow+trunk_lean,trunk_lean+l_hip+l_knee+r_knee,None
+PM_123_c18,arm_vw,7,half-profile,6,6,True,r_shoulder+l_shoulder,r_shoulder+l_shoulder+l_elbow+r_elbow+trunk_lean,trunk_lean+l_hip+r_hip+l_knee,None
+PM_124_c17,leg_abduction,7,front,13,13,True,r_knee,S_knee+S_hip+trunk_lean,trunk_lean+O_shoulder+S_shoulder+O_hip,"('{s}_ankle_fwd', 'range')"
+PM_125_c17,lunge,7,half-profile,5,5,True,l_knee+r_knee,O_knee+S_knee+O_elbow+S_elbow+S_hip+trunk_lean,trunk_lean+S_shoulder+O_hip+hip_abd_O,"('{s}_knee_out', 'mean')"
+PM_125_c18,lunge,7,half-profile,5,5,True,r_knee+l_knee,S_knee+O_knee+O_elbow+S_elbow+O_shoulder+trunk_lean,trunk_lean+S_shoulder+S_hip+hip_abd_O,"('{s}_knee_fwd', 'mean')"
+PM_126_c17,squat,7,front,5,5,True,thigh_spread+l_knee,thigh_spread+l_knee+l_shoulder+r_shoulder+l_hip+trunk_lean,trunk_lean,None

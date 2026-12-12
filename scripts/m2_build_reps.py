@@ -29,18 +29,23 @@ def main():
     seg = pd.read_csv(os.path.join(D, "Segmentation.csv"), sep=";")
     streams, reps = [], []
     for (vid, ex), g in seg.groupby(["video_id", "exercise_id"]):
-        gt3 = np.load(os.path.join(D, "joints3d", f"Ex{ex}", f"{vid}-30fps.npy"))[..., :3]
-        gt_ang_all = angle_matrix(to_common(gt3, "optitrack"), up=np.array([0, 1.0, 0]))
+        gt_path = os.path.join(D, "joints3d", f"Ex{ex}", f"{vid}-30fps.npy")
+        if os.path.exists(gt_path):
+            gt3 = np.load(gt_path)[..., :3]
+            gt_ang_all = angle_matrix(to_common(gt3, "optitrack"), up=np.array([0, 1.0, 0]))
+        else:  # OptiTrack ground truth not downloaded: camera (MediaPipe) data only
+            gt3, gt_ang_all = None, None
         side = side_from_subtype(g.exercise_subtype.iloc[0])
         for cam in ("c17", "c18"):
             z = np.load(os.path.join(MP, f"Ex{ex}", f"{vid}_{cam}.npz"))
             F = z["frame"]
-            F = F[F < len(gt3)]
+            if gt3 is not None:
+                F = F[F < len(gt3)]
             w = to_common(z["world"][: len(F)], "mediapipe")
             fps = 30.0 / int(F[1] - F[0])
             w = fill_nan(w)
             ang = angle_matrix(one_euro_sequence(w, fps, 1.5, 0.01), up=np.array([0, -1.0, 0])).astype(np.float32)
-            gt_ang = gt_ang_all[F].astype(np.float32)
+            gt_ang = gt_ang_all[F].astype(np.float32) if gt_ang_all is not None else None
             view = VIEW[(cam, g.cam17_orientation.iloc[0])]
             gt_reps = []
             for _, r in g.sort_values("repetition_number").iterrows():
@@ -52,7 +57,7 @@ def main():
                 reps.append(dict(video=vid, cam=cam, view=view, ex=int(ex), exercise=REHAB24[int(ex)], side=side,
                                  person=int(r.person_id), rep=int(r.repetition_number), correct=int(r.correctness),
                                  lights=int(r.lights_on), mocap_err=int(r.mocap_erroneous),
-                                 mp=ang[a:b], gt=gt_ang[a:b], start=a, end=b - 1))
+                                 mp=ang[a:b], gt=gt_ang[a:b] if gt_ang is not None else None, start=a, end=b - 1))
             streams.append(dict(video=vid, cam=cam, view=view, ex=int(ex), exercise=REHAB24[int(ex)], side=side,
                                 person=int(g.person_id.iloc[0]), fps=fps, mp=ang, gt=gt_ang, gt_reps=gt_reps))
         print(vid, ex, len(g), flush=True)

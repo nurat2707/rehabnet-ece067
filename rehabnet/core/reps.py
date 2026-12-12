@@ -100,6 +100,85 @@ class RepCounter:
         return len(self.reps)
 
 
+@dataclass
+class AdaptiveRepCounter(RepCounter):
+    """Live counter that adapts to the patient's own movement (Milestone 7).
+
+    The fixed counter needs a swing of H = frac * |peak - rest| of the REFERENCE repetitions. A patient who moves
+    less than the references (limited range, a camera angle that under-measures the joint) or faster (the smoothing
+    then shrinks the swing) never reaches it, and good repetitions go uncounted (scripts/m7_counter_stress.py).
+    Here the required swing follows the movement actually seen:
+
+      H = adapt_frac * (signal range in the last window_s seconds), capped at the reference H and never below
+          floor = max(`floor` degrees, `floor_frac` x the reference movement) - landmark jitter and fidgeting stay
+          below it (measured in scripts/m7_counter_stress.py; real MediaPipe jitter is ~0.15 cm).
+      After 2 repetitions a new one must also be at least `consistency` x the patient's median repetition size,
+      which stops small wobbles between repetitions from being counted.
+    """
+    window_s: float = 6.0
+    adapt_frac: float = 0.35
+    floor: float = 2.5
+    floor_frac: float = 0.15
+    consistency: float = 0.4
+    _buf: list = field(default_factory=list)
+    _amps: list = field(default_factory=list)
+
+    def current_h(self) -> float:
+        fl = max(self.floor, self.floor_frac * abs(self.th.peak - self.th.rest))
+        h_ref = max(self.th.h, fl)
+        recent = self._buf[-int(self.window_s * self.th.rate):]
+        if len(recent) < 3:
+            return h_ref
+        return float(min(h_ref, max(fl, self.adapt_frac * (max(recent) - min(recent)))))
+
+    def update(self, x: float) -> Rep | None:
+        self._t += 1
+        if x is None or not np.isfinite(x):
+            return None
+        if self.th.tau > 0:
+            a = 1 - np.exp(-1 / (self.th.tau * self.th.rate))
+            self._ema = float(x) if self._ema is None else self._ema + a * (float(x) - self._ema)
+            x = self._ema
+        y = self.th.sign * float(x)
+        self._buf.append(y)
+        if len(self._buf) > 4 * self.window_s * self.th.rate:
+            del self._buf[: len(self._buf) // 2]
+        t, H = self._t, self.current_h()
+        if self._mode == "up":
+            if y < self._lo and self._hi - self._lo < H:
+                self._lo, self._lo_t, self._hi, self._hi_t = y, t, y, t
+            if y > self._hi:
+                self._hi, self._hi_t = y, t
+            if self._hi - self._lo >= H and y <= self._hi - H and self._hi_t - self._lo_t >= 1:
+                amp = self._hi - self._lo
+                rep = None
+                big_enough = len(self._amps) < 2 or amp >= self.consistency * float(np.median(self._amps[-5:]))
+                if t - self._lo_t >= self.th.min_samples and big_enough:
+                    rep = Rep(self._lo_t, self._hi_t, t, float(self.th.progress(self.th.sign * self._hi)), float(amp))
+                    self.reps.append(rep)
+                    self._amps.append(amp)
+                    self._pending = rep
+                self._mode, self._lo, self._lo_t = "down", y, t
+                return rep
+            return None
+        if y < self._lo:
+            self._lo, self._lo_t = y, t
+            if self._pending is not None:
+                self._pending.end = t
+        if y >= self._lo + H:
+            self._mode, self._hi, self._hi_t, self._pending = "up", y, t, None
+        return None
+
+
+LIVE_TAU = 0.4   # smoothing of the live counter (s); chosen with scripts/m7_counter_stress.py
+
+
+def live_counter(th: RepThresholds, **kw) -> AdaptiveRepCounter:
+    """The counter the app uses: adaptive, with the live smoothing."""
+    return AdaptiveRepCounter(RepThresholds(th.rest, th.peak, frac=th.frac, min_samples=th.min_samples, tau=LIVE_TAU,
+                                            rate=th.rate), **kw)
+
+
 def count_reps(signal: np.ndarray, th: RepThresholds) -> list[Rep]:
     rc = RepCounter(th)
     for x in signal:

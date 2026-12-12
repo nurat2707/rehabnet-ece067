@@ -1,0 +1,7 @@
+exercise,custom,builtin
+arm_abduction,0.8833,0.868
+arm_vw,0.9337,0.976
+leg_abduction,0.8668,0.8929
+lunge,0.9755,0.9828
+pushup_table,0.944,0.9953
+squat,0.9801,0.9949

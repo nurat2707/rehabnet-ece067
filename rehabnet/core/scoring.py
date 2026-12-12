@@ -22,7 +22,7 @@ import numpy as np
 from dtaidistance import dtw_ndim
 
 from .angles import ANGLE_NAMES
-from .exercises import EXERCISES, resolve
+from .exercises import ex_of, resolve
 
 RATE = 10.0  # Hz used for scoring
 # Weights learned on REHAB24-6 camera data (logistic regression on the sub-scores, all exercises pooled; see
@@ -107,7 +107,7 @@ class ReferenceModel:
 
     @classmethod
     def build(cls, exercise, side, reps, k=3, max_refs=60, seed=0):
-        ex = EXERCISES[exercise] if isinstance(exercise, str) else exercise
+        ex = ex_of(exercise)
         exercise = ex.key
         rng = np.random.default_rng(seed)
         reps = [fill_nan(r) for r in reps if len(r) >= 5 and np.isfinite(r).any()]

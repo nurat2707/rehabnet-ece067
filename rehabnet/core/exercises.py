@@ -8,6 +8,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
+import numpy as np
+
 from .angles import ANGLE_NAMES
 
 
@@ -22,6 +24,15 @@ class Exercise:
     sided: bool = False
     instructions: str = ""
     cues: dict[str, str] = field(default_factory=dict)  # angle -> plain-language body part for feedback
+    # Doctor-created exercises (Milestone 8, rehabnet/core/custom.py). The counting signal is a weighted combination
+    # of the joint angles (ANGLE_NAMES order, canonical side 'r' = the exercising side) instead of the mean of
+    # count_angle; count_angle then names the main joints (messages, range check).
+    count_weights: list | None = None
+    count_center: list | None = None
+    side_cue: tuple | None = None        # (signal with {s}, 'range' | 'mean') for automatic side detection
+    region: str | None = None            # 'arms' | 'legs' | 'trunk' | 'whole'
+    custom: bool = False
+    view: str = "front"                  # recommended camera view
 
 
 SIDE_ANGLE = {"shoulder": "{}_shoulder", "elbow": "{}_elbow", "hip": "{}_hip", "knee": "{}_knee"}
@@ -44,7 +55,7 @@ EXERCISES: dict[str, Exercise] = {
         instructions="Hands on the table, body straight. Bend the elbows to lower your chest, then push back up.",
         cues={"l_elbow": "left elbow", "r_elbow": "right elbow", "l_hip": "hips (keep body straight)", "r_hip": "hips (keep body straight)"}),
     "leg_abduction": Exercise(
-        "leg_abduction", "Leg abduction", key_angles=["hip_abd_S", "S_knee", "trunk_lean"], count_angle=["hip_abd_S"],
+        "leg_abduction", "Leg abduction", key_angles=["hip_abd_S", "S_knee", "trunk_lean"], count_angle=["thigh_spread"],
         stability_angles=["trunk_lean", "O_knee"], sided=True,
         instructions="Stand tall. Lift your straight leg out to the side, then lower it slowly. Do not lean your body.",
         cues={"hip_abd_S": "leg", "S_knee": "knee (keep it straight)", "trunk_lean": "upper body (keep it upright)",
@@ -60,6 +71,12 @@ EXERCISES: dict[str, Exercise] = {
         instructions="Feet shoulder-width apart. Bend knees and hips to sit back, keep your chest up, then stand up.",
         cues={"l_knee": "left knee", "r_knee": "right knee", "l_hip": "hips", "r_hip": "hips", "trunk_lean": "chest (keep it up)"}),
 }
+
+# for one-sided exercises without a prescribed side: (signal, statistic) over the first repetition that is larger on the
+# exercising side - the moving shoulder, the lifted foot, the front foot. Chosen on REHAB24-6 (23/26, 23/24, 18/18
+# recordings correct; scripts/m7_counter_stress.py). "{s}" = side; signals from geometry.SIGNAL_NAMES.
+SIDE_CUE = {"arm_abduction": ("{s}_shoulder", "range"), "leg_abduction": ("{s}_foot_up", "range"),
+            "lunge": ("{s}_ankle_fwd", "mean")}
 
 # REHAB24-6 exercise id -> library key, and its subtype text -> side
 REHAB24 = {1: "arm_abduction", 2: "arm_vw", 3: "pushup_table", 4: "leg_abduction", 5: "lunge", 6: "squat"}
@@ -88,3 +105,88 @@ def resolve(name: str, side: str | None) -> str:
 
 def angle_index(names, side):
     return [ANGLE_NAMES.index(resolve(n, side)) for n in names]
+
+
+# ------------------------------------------------------------------ registry (built-in + doctor-created exercises)
+CUSTOM: dict[str, Exercise] = {}
+
+
+def get_exercise(key: str) -> Exercise:
+    """A built-in exercise or a registered doctor-created one (KeyError if unknown)."""
+    if key in EXERCISES:
+        return EXERCISES[key]
+    return CUSTOM[key]
+
+
+def ex_of(exercise) -> Exercise:
+    return exercise if isinstance(exercise, Exercise) else get_exercise(exercise)
+
+
+def register_custom(ex: Exercise) -> None:
+    CUSTOM[ex.key] = ex
+
+
+def unregister_custom(key: str) -> None:
+    CUSTOM.pop(key, None)
+
+
+def is_known(key: str) -> bool:
+    return key in EXERCISES or key in CUSTOM
+
+
+# side-swapping of angle columns (left <-> right), used to mirror counting weights
+def _swap(n: str) -> str:
+    if n.startswith("l_"):
+        return "r_" + n[2:]
+    if n.startswith("r_"):
+        return "l_" + n[2:]
+    if n.endswith("_l"):
+        return n[:-1] + "r"
+    if n.endswith("_r"):
+        return n[:-1] + "l"
+    return n
+
+
+ANGLE_MIRROR = [ANGLE_NAMES.index(_swap(n)) for n in ANGLE_NAMES]
+NA = len(ANGLE_NAMES)
+
+
+def count_weights(ex: Exercise, side):
+    """(weights, centre) of a weighted counting signal for the given side, or None for the built-in mean of
+    count_angle. Weights are stored for the canonical side 'r'; the left side uses them mirrored."""
+    if ex.count_weights is None:
+        return None
+    w, c = np.asarray(ex.count_weights, float), np.asarray(ex.count_center, float)
+    if ex.sided and side == "l":
+        w, c = w[ANGLE_MIRROR], c[ANGLE_MIRROR]
+    return w, c
+
+
+def count_series(exercise, A, side) -> np.ndarray:
+    """The repetition-counting signal of a (T, >= len(ANGLE_NAMES)) array whose first columns are ANGLE_NAMES."""
+    ex = ex_of(exercise)
+    A = np.asarray(A, float)
+    wc = count_weights(ex, side)
+    if wc is None:
+        return np.nanmean(A[:, angle_index(ex.count_angle, side)], 1)
+    w, c = wc
+    X = A[:, :NA]
+    return (np.where(np.isfinite(X), X, c) - c) @ w
+
+
+def count_value(exercise, a, side) -> float:
+    """count_series for one sample (a: joint angles of one 10 Hz sample)."""
+    return float(count_series(exercise, np.asarray(a, float)[None, :], side)[0])
+
+
+def exercise_name(key: str) -> str:
+    """Display name; an unknown key (e.g. a deleted custom exercise) shows as 'Custom exercise'."""
+    try:
+        return get_exercise(key).name
+    except KeyError:
+        return "Custom exercise"
+
+
+def side_cue(exercise):
+    ex = ex_of(exercise)
+    return ex.side_cue if ex.side_cue else SIDE_CUE.get(ex.key)

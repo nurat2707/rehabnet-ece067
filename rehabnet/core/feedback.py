@@ -14,7 +14,7 @@ from __future__ import annotations
 
 import math
 
-from .exercises import EXERCISES, resolve
+from .exercises import ex_of, resolve
 
 # verb phrase for "make the movement bigger" per body-part cue
 BIGGER = {
@@ -48,7 +48,7 @@ def _cue(ex, resolved_name, side):
 
 def feedback(result: dict, exercise: str, side: str | None = None, max_msgs: int = 2) -> list[dict]:
     """result = ReferenceModel.score(...) output. Returns [{'code','text','severity'}] (severity 1 = minor, 2 = major)."""
-    ex = EXERCISES[exercise]
+    ex = ex_of(exercise)
     f, sub = result["factors"], result["sub"]
     msgs = []
     # 1. range of motion
@@ -125,7 +125,7 @@ def session_summary(rep_results: list[dict], durations: list[float] | None = Non
             for k in rep_results[0]["sub"] if any(r["sub"].get(k) is not None for r in rep_results)}
     out = dict(reps=int(len(sc)), mean_score=float(sc.mean()), best=float(sc.max()), worst=float(sc.min()),
                consistency=float(100 * max(0.0, 1 - sc.std() / max(sc.mean(), 1e-6))), factors=subs,
-               weakest=min(subs, key=subs.get) if subs else None)
+               weakest=min((k for k in subs if k != "form"), key=subs.get, default=None))  # a concrete factor
     if durations:
         d = np.array(durations, float)
         out["tempo_consistency"] = float(100 * max(0.0, 1 - d.std() / max(d.mean(), 1e-6)))

@@ -1,0 +1,78 @@
+variant,exercise,auc,v1_auc,corrected_at_v1_rate,v1_corrected,n_bad
+angles  LR C=0.03 all,arm_abduction,0.714,0.678,0.5,0.448,154
+angles  LR C=0.03 all,arm_vw,0.646,0.625,0.424,0.225,231
+angles  LR C=0.03 all,pushup_table,0.749,0.758,0.757,0.468,111
+angles  LR C=0.03 all,leg_abduction,0.774,0.754,0.631,0.5,160
+angles  LR C=0.03 all,lunge,0.535,0.597,0.513,0.508,187
+angles  LR C=0.03 all,squat,0.726,0.68,0.533,0.45,120
+angles  LR C=0.03 all,ALL,0.691,0.682,0.54,0.417,963
+angles  LR C=0.03 nocurve,arm_abduction,0.733,0.678,0.571,0.448,154
+angles  LR C=0.03 nocurve,arm_vw,0.623,0.625,0.39,0.225,231
+angles  LR C=0.03 nocurve,pushup_table,0.737,0.758,0.748,0.468,111
+angles  LR C=0.03 nocurve,leg_abduction,0.799,0.754,0.725,0.5,160
+angles  LR C=0.03 nocurve,lunge,0.552,0.597,0.503,0.508,187
+angles  LR C=0.03 nocurve,squat,0.741,0.68,0.617,0.45,120
+angles  LR C=0.03 nocurve,ALL,0.697,0.682,0.566,0.417,963
+geom    LR C=0.01 all,arm_abduction,0.776,0.678,0.708,0.448,154
+geom    LR C=0.01 all,arm_vw,0.731,0.625,0.558,0.225,231
+geom    LR C=0.01 all,pushup_table,0.764,0.758,0.676,0.468,111
+geom    LR C=0.01 all,leg_abduction,0.804,0.754,0.681,0.5,160
+geom    LR C=0.01 all,lunge,0.568,0.597,0.535,0.508,187
+geom    LR C=0.01 all,squat,0.698,0.68,0.558,0.45,120
+geom    LR C=0.01 all,ALL,0.723,0.682,0.612,0.417,963
+geom    LR C=0.01 nocurve,arm_abduction,0.779,0.678,0.727,0.448,154
+geom    LR C=0.01 nocurve,arm_vw,0.727,0.625,0.55,0.225,231
+geom    LR C=0.01 nocurve,pushup_table,0.709,0.758,0.658,0.468,111
+geom    LR C=0.01 nocurve,leg_abduction,0.806,0.754,0.7,0.5,160
+geom    LR C=0.01 nocurve,lunge,0.589,0.597,0.513,0.508,187
+geom    LR C=0.01 nocurve,squat,0.712,0.68,0.55,0.45,120
+geom    LR C=0.01 nocurve,ALL,0.72,0.682,0.609,0.417,963
+geom    LR C=0.03 all,arm_abduction,0.766,0.678,0.701,0.448,154
+geom    LR C=0.03 all,arm_vw,0.714,0.625,0.563,0.225,231
+geom    LR C=0.03 all,pushup_table,0.775,0.758,0.685,0.468,111
+geom    LR C=0.03 all,leg_abduction,0.805,0.754,0.675,0.5,160
+geom    LR C=0.03 all,lunge,0.58,0.597,0.561,0.508,187
+geom    LR C=0.03 all,squat,0.72,0.68,0.558,0.45,120
+geom    LR C=0.03 all,ALL,0.727,0.682,0.617,0.417,963
+geom    LR C=0.03 nocurve,arm_abduction,0.775,0.678,0.682,0.448,154
+geom    LR C=0.03 nocurve,arm_vw,0.717,0.625,0.524,0.225,231
+geom    LR C=0.03 nocurve,pushup_table,0.716,0.758,0.595,0.468,111
+geom    LR C=0.03 nocurve,leg_abduction,0.804,0.754,0.681,0.5,160
+geom    LR C=0.03 nocurve,lunge,0.614,0.597,0.535,0.508,187
+geom    LR C=0.03 nocurve,squat,0.745,0.68,0.617,0.45,120
+geom    LR C=0.03 nocurve,ALL,0.729,0.682,0.597,0.417,963
+geom    LR C=0.1 all,arm_abduction,0.754,0.678,0.662,0.448,154
+geom    LR C=0.1 all,arm_vw,0.7,0.625,0.558,0.225,231
+geom    LR C=0.1 all,pushup_table,0.78,0.758,0.676,0.468,111
+geom    LR C=0.1 all,leg_abduction,0.809,0.754,0.681,0.5,160
+geom    LR C=0.1 all,lunge,0.589,0.597,0.578,0.508,187
+geom    LR C=0.1 all,squat,0.725,0.68,0.583,0.45,120
+geom    LR C=0.1 all,ALL,0.726,0.682,0.616,0.417,963
+geom    LR C=0.1 nocurve,arm_abduction,0.77,0.678,0.682,0.448,154
+geom    LR C=0.1 nocurve,arm_vw,0.703,0.625,0.528,0.225,231
+geom    LR C=0.1 nocurve,pushup_table,0.726,0.758,0.604,0.468,111
+geom    LR C=0.1 nocurve,leg_abduction,0.804,0.754,0.669,0.5,160
+geom    LR C=0.1 nocurve,lunge,0.634,0.597,0.583,0.508,187
+geom    LR C=0.1 nocurve,squat,0.759,0.68,0.575,0.45,120
+geom    LR C=0.1 nocurve,ALL,0.733,0.682,0.601,0.417,963
+geom    RF nocurve,arm_abduction,0.761,0.678,0.636,0.448,154
+geom    RF nocurve,arm_vw,0.735,0.625,0.558,0.225,231
+geom    RF nocurve,pushup_table,0.804,0.758,0.73,0.468,111
+geom    RF nocurve,leg_abduction,0.807,0.754,0.725,0.5,160
+geom    RF nocurve,lunge,0.519,0.597,0.412,0.508,187
+geom    RF nocurve,squat,0.639,0.68,0.517,0.45,120
+geom    RF nocurve,ALL,0.711,0.682,0.585,0.417,963
+geom    HGB nocurve,arm_abduction,0.758,0.678,0.591,0.448,154
+geom    HGB nocurve,arm_vw,0.697,0.625,0.442,0.225,231
+geom    HGB nocurve,pushup_table,0.83,0.758,0.784,0.468,111
+geom    HGB nocurve,leg_abduction,0.774,0.754,0.569,0.5,160
+geom    HGB nocurve,lunge,0.591,0.597,0.503,0.508,187
+geom    HGB nocurve,squat,0.706,0.68,0.517,0.45,120
+geom    HGB nocurve,ALL,0.726,0.682,0.547,0.417,963
+geom    LR C=0.03 nocurve + v1 0.3,arm_abduction,0.795,0.678,0.675,0.448,154
+geom    LR C=0.03 nocurve + v1 0.3,arm_vw,0.732,0.625,0.576,0.225,231
+geom    LR C=0.03 nocurve + v1 0.3,pushup_table,0.753,0.758,0.667,0.468,111
+geom    LR C=0.03 nocurve + v1 0.3,leg_abduction,0.813,0.754,0.694,0.5,160
+geom    LR C=0.03 nocurve + v1 0.3,lunge,0.626,0.597,0.636,0.508,187
+geom    LR C=0.03 nocurve + v1 0.3,squat,0.757,0.68,0.658,0.45,120
+geom    LR C=0.03 nocurve + v1 0.3,ALL,0.746,0.682,0.644,0.417,963

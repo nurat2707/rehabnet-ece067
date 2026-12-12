@@ -41,7 +41,7 @@ ANGLES = {
     "l_knee": ("l_hip", "l_knee", "l_ankle"),
     "r_knee": ("r_hip", "r_knee", "r_ankle"),
 }
-ANGLE_NAMES = list(ANGLES) + ["trunk_lean", "hip_abd_l", "hip_abd_r"]
+ANGLE_NAMES = list(ANGLES) + ["trunk_lean", "hip_abd_l", "hip_abd_r", "thigh_spread"]
 
 
 def to_common(x: np.ndarray, source: str) -> np.ndarray:
@@ -87,6 +87,9 @@ def joint_angles(c: np.ndarray, up: np.ndarray | None = None) -> dict[str, np.nd
             nrm /= np.linalg.norm(nrm, axis=-1, keepdims=True) + 1e-9
             thigh = thigh - np.sum(thigh * nrm, -1, keepdims=True) * nrm
         out[f"hip_abd_{s}"] = _vec_angle(thigh, down)
+    # angle between the two thighs: opens when either leg is lifted sideways. Counts leg abduction more reliably
+    # than hip_abd from one camera (no pelvis-axis estimate needed; Milestone 7, scripts/m7_counter_stress.py)
+    out["thigh_spread"] = _vec_angle(J["l_knee"] - J["l_hip"], J["r_knee"] - J["r_hip"])
     return out
 
 
