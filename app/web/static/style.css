@@ -378,3 +378,14 @@ th.r, td.r { text-align: right; }
   .kpi-value { font-size: 24px; }
   th, td { padding: 10px 12px; }
 }
+
+/* narrow screens: dim the page behind the open sidebar; tapping it closes the sidebar */
+.nav-scrim { display: none; }
+@media (max-width: 960px) {
+  body.nav-open .nav-scrim { display: block; position: fixed; inset: 0; z-index: 29; background: rgba(16, 24, 40, .45);
+    animation: fade .15s; cursor: pointer; }
+  body.nav-open { overflow: hidden; }
+}
+/* small confirmation dialogs (sign out) */
+.modal.modal-sm { width: min(420px, 100%); }
+.confirm-icon { width: 40px; height: 40px; flex: none; border-radius: 50%; display: grid; place-items: center; background: var(--bad-bg); color: var(--bad); }

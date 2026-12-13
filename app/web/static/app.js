@@ -71,10 +71,28 @@ function renderShell() {
         <button id="logoutBtn" title="Sign out" aria-label="Sign out">${icon("logout")}</button></div>
       <div class="sb-secure">${icon("lock", "sm")}<span>${u.mfa_enabled ? "Two-factor sign-in on" : "Data encrypted at rest"}</span></div>
     </div>`;
-  $("#logoutBtn").onclick = logout;
+  $("#logoutBtn").onclick = confirmSignOut;
 }
 const brandMark = () => '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 15l5-7 4 5 3-4 6 8"/></svg>';
-$("#navToggle").onclick = () => document.body.classList.toggle("nav-open");
+// sidebar on narrow screens: the menu button opens it; a tap outside it, Escape or choosing a page closes it
+const setNav = (open) => {
+  document.body.classList.toggle("nav-open", open);
+  $("#navToggle").setAttribute("aria-expanded", String(open));
+};
+$("#navToggle").onclick = () => setNav(!document.body.classList.contains("nav-open"));
+$("#navScrim").onclick = () => setNav(false);
+document.addEventListener("keydown", (e) => { if (e.key === "Escape" && document.body.classList.contains("nav-open")) setNav(false); });
+
+function confirmSignOut() {
+  setNav(false);
+  const m = modal(`<div class="row" style="gap:14px;align-items:flex-start;flex-wrap:nowrap">
+      <span class="confirm-icon">${icon("logout")}</span>
+      <div><h2 style="margin:0 0 4px">Sign out?</h2><p class="muted" style="margin:0">You will need your password${state.user?.mfa_enabled ? " and a two-factor code" : ""} to sign in again.</p></div></div>
+    <div class="row" style="justify-content:flex-end;margin-top:22px"><button class="btn secondary" data-close id="soNo">No, stay signed in</button><button class="btn danger" id="soYes">Yes, sign out</button></div>`);
+  m.el.classList.add("modal-sm");
+  $("#soYes", m.el).onclick = () => { m.close(); logout(); };
+  $("#soNo", m.el).focus();
+}
 
 const greet = () => { const h = new Date().getHours(); return h < 12 ? "Good morning" : h < 18 ? "Good afternoon" : "Good evening"; };
 const firstName = (n) => String(n || "").replace(/^(dr\.?)\s+/i, "").split(" ")[0];
