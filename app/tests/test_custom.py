@@ -13,7 +13,7 @@ import pytest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, ROOT)
-from app.tests.test_api import client, login, make_doctor  # noqa: E402
+from app.tests.test_api import activate_patient, client, login, make_doctor  # noqa: E402
 
 MP = os.path.join(ROOT, "data", "mp_rehab24", "full_every3", "Ex6")
 SEG = os.path.join(ROOT, "data", "rehab24_6", "Segmentation.csv")
@@ -79,7 +79,7 @@ def test_patient_session_counts_and_scores(setup):
     a = client.post(f"/api/patients/{pid}/assignments", json=dict(exercise=cx["key"], sets=1, reps=10), headers=doc)
     assert a.status_code == 200, a.text
     assert a.json()["name"] == "My squat" and a.json()["custom"] is True
-    pat = login("cxpat", pw)
+    pat, _ = activate_patient("cxpat", pw)
     exs = client.get("/api/exercises", headers=pat).json()
     mine = [e for e in exs if e["key"] == cx["key"]]
     assert mine and mine[0]["demo_figure"]

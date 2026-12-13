@@ -12,6 +12,7 @@ import pyotp
 import pytest
 
 TMP = tempfile.mkdtemp(prefix="rehabnet_test_")
+os.environ["REHABNET_ENV"] = "development"          # two-factor optional for doctors in these tests
 os.environ["REHABNET_DATA_DIR"] = TMP
 os.environ["REHABNET_DB_URL"] = "sqlite:///" + os.path.join(TMP, "t.db").replace("\\", "/")
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -39,6 +40,18 @@ def login(username, pw):
     r = client.post("/api/auth/login", json=dict(username=username, password=pw))
     assert r.status_code == 200, r.text
     return {"Authorization": "Bearer " + r.json()["token"]}
+
+
+def activate_patient(username, temp_pw, new_pw="Strong-new-pass-2026"):
+    """Sign in with the temporary password and choose an own one (the server requires it before anything else).
+    Returns (headers, token)."""
+    r = client.post("/api/auth/login", json=dict(username=username, password=temp_pw))
+    assert r.status_code == 200, r.text
+    tok = r.json()["token"]
+    h = {"Authorization": "Bearer " + tok}
+    c = client.post("/api/me/password", json=dict(old_password=temp_pw, new_password=new_pw), headers=h)
+    assert c.status_code == 200, c.text
+    return h, tok
 
 
 @pytest.fixture(scope="module")
@@ -79,7 +92,8 @@ def test_patient_flow_and_permissions(doc):
     pat = client.post("/api/auth/login", json=dict(username="pat1", password=tmp_pw)).json()
     assert pat["user"]["must_change_pw"]
     ph = {"Authorization": "Bearer " + pat["token"]}
-    assert client.post("/api/me/password", json=dict(old_password=tmp_pw, new_password="new-secret-99"), headers=ph).status_code == 200
+    assert client.get("/api/my/assignments", headers=ph).status_code == 403      # temporary password: change it first
+    assert client.post("/api/me/password", json=dict(old_password=tmp_pw, new_password="new-secret-99x"), headers=ph).status_code == 200
     assert client.get("/api/me", headers=ph).json()["must_change_pw"] is False
     assert len(client.get("/api/my/assignments", headers=ph).json()) == 2
 
@@ -93,7 +107,7 @@ def test_patient_flow_and_permissions(doc):
 def test_mfa(doc):
     make_doctor("doc_mfa", "mfa-pass-123")
     h = login("doc_mfa", "mfa-pass-123")
-    setup = client.post("/api/me/mfa/setup", headers=h).json()
+    setup = client.post("/api/me/mfa/setup", json=dict(password="mfa-pass-123"), headers=h).json()
     assert setup["qr_png_b64"]
     assert client.post("/api/me/mfa/enable", json=dict(code="000000"), headers=h).status_code == 400
     code = pyotp.TOTP(setup["secret"]).now()
@@ -103,7 +117,9 @@ def test_mfa(doc):
     # the half-way token is not a login
     assert client.get("/api/me", headers={"Authorization": "Bearer " + r["mfa_token"]}).status_code == 401
     assert client.post("/api/auth/mfa/verify", json=dict(code="123456", mfa_token=r["mfa_token"])).status_code == 401
-    ok = client.post("/api/auth/mfa/verify", json=dict(code=pyotp.TOTP(setup["secret"]).now(), mfa_token=r["mfa_token"]))
+    # the code used to turn it on cannot be used again (single use): the next one works
+    import time
+    ok = client.post("/api/auth/mfa/verify", json=dict(code=pyotp.TOTP(setup["secret"]).at(time.time() + 30), mfa_token=r["mfa_token"]))
     assert ok.status_code == 200 and ok.json()["token"]
 
 
@@ -112,7 +128,7 @@ def test_live_session_websocket_and_reports(doc):
     r = client.post("/api/patients", json=dict(full_name="Live Patient", username="live1"), headers=doc).json()
     pid, pw = r["patient"]["id"], r["temporary_password"]
     aid = client.post(f"/api/patients/{pid}/assignments", json=dict(exercise="squat", sets=2, reps=10), headers=doc).json()["id"]
-    tok = client.post("/api/auth/login", json=dict(username="live1", password=pw)).json()["token"]
+    _, tok = activate_patient("live1", pw)
     z = np.load(SQUAT)
     events = []
     with client.websocket_connect("/ws/session") as ws:

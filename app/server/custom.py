@@ -29,6 +29,7 @@ from .config import CUSTOM_DIR
 from .db import Assignment, CustomExercise, CustomRecording, RepLabel, User, now
 from .db import Session as ExSession
 from .engine import LiveSession, forget_custom, signals_from_frames
+from .ratelimit import limiter
 
 router = APIRouter()
 NA = len(ANGLE_NAMES)
@@ -401,6 +402,7 @@ def install(app):
 
     @router.post("/api/custom_exercises")
     def create(body: CustomIn, d: User = Depends(doctor_only), s=Depends(db)):
+        limiter.check(f"create-exercise:{d.id}", 30, 3600)
         if body.sided and body.side is None:
             raise HTTPException(400, "Say which side you will demonstrate with")
         cx = CustomExercise(key="tmp", doctor_id=d.id, name=body.name.strip(), instructions=body.instructions.strip(),
@@ -434,6 +436,7 @@ def install(app):
 
     @router.post("/api/custom_exercises/{cid}/recordings")
     def add_recording(cid: int, body: RecordingIn, d: User = Depends(doctor_only), s=Depends(db)):
+        limiter.check(f"recording:{d.id}", 20, 3600, "Too many recordings in an hour - wait a little.")
         cx = _own(s, cid, d)
         if cx.status == "archived":
             raise HTTPException(400, "Archived exercises cannot be changed")
@@ -489,6 +492,7 @@ def install(app):
 
     @router.post("/api/custom_exercises/{cid}/build")
     def do_build(cid: int, d: User = Depends(doctor_only), s=Depends(db)):
+        limiter.check(f"build:{d.id}", 10, 600, "Too many builds - wait a few minutes.")
         cx = _own(s, cid, d)
         report = build(s, cx)
         from .main import audit
@@ -574,6 +578,7 @@ def install(app):
 
     @router.post("/api/custom_exercises/{cid}/train")
     def do_train(cid: int, d: User = Depends(doctor_only), s=Depends(db)):
+        limiter.check(f"train:{d.id}", 5, 3600, "Too many training runs - wait a while.")
         cx = _own(s, cid, d)
         out = train(s, cx)
         from .main import audit

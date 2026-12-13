@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import datetime as dt
 import io
+from xml.sax.saxutils import escape as _esc
 
 import matplotlib
 
@@ -61,9 +62,9 @@ def patient_pdf(s, p: User) -> bytes:
     doc = SimpleDocTemplate(buf, pagesize=A4, leftMargin=1.8 * cm, rightMargin=1.8 * cm, topMargin=1.6 * cm,
                             bottomMargin=1.6 * cm, title=f"RehabNet report - {p.full_name}")
     el = [Paragraph("RehabNet - Rehabilitation progress report", h1),
-          Paragraph(f"<b>Patient:</b> {p.full_name} ({p.username})"
-                    + (f" &nbsp; <b>Condition:</b> {p.condition}" if p.condition else "")
-                    + (f" &nbsp; <b>Doctor:</b> {doctor.full_name}" if doctor else ""), body),
+          Paragraph(f"<b>Patient:</b> {_x(p.full_name)} ({_x(p.username)})"
+                    + (f" &nbsp; <b>Condition:</b> {_x(p.condition)}" if p.condition else "")
+                    + (f" &nbsp; <b>Doctor:</b> {_x(doctor.full_name)}" if doctor else ""), body),
           Paragraph(f"Generated {dt.datetime.now().strftime('%d %b %Y %H:%M')} &nbsp; | &nbsp; "
                     f"{prog['total_sessions']} sessions recorded", small), Spacer(1, 6)]
 
@@ -72,7 +73,7 @@ def patient_pdf(s, p: User) -> bytes:
         rows = [["Exercise", "Side", "Sets x reps", "Per week", "Notes"]]
         for a in asg:
             rows.append([exercise_name(a.exercise), {"l": "left", "r": "right"}.get(a.side, "both"),
-                         f"{a.sets} x {a.reps}", str(a.per_week), Paragraph(a.notes or "-", small)])
+                         f"{a.sets} x {a.reps}", str(a.per_week), Paragraph(_x(a.notes) or "-", small)])
         el.append(_table(rows, [4.3, 1.6, 2.2, 1.8, 7.5]))
     else:
         el.append(Paragraph("No active exercises.", body))
@@ -120,7 +121,7 @@ def patient_pdf(s, p: User) -> bytes:
                         msgs[k] = msgs.get(k, 0) + 1
             top = max(msgs, key=msgs.get) if msgs else "Good repetitions"
             rows.append([x.started.strftime("%d %b %H:%M"), exercise_name(x.exercise), f"{x.reps}/{x.target_reps}",
-                         _n(x.mean_score), _n(x.consistency), FACTOR.get(x.weakest, x.weakest or "-"), Paragraph(top, small)])
+                         _n(x.mean_score), _n(x.consistency), FACTOR.get(x.weakest, x.weakest or "-"), Paragraph(_x(top), small)])
         el.append(_table(rows, [2.3, 2.9, 1.3, 1.3, 1.9, 2.4, 5.3]))
     el.append(Spacer(1, 10))
     el.append(Paragraph("Scores are 0-100 and compare each repetition with correct demonstrations measured the same way "
@@ -128,6 +129,12 @@ def patient_pdf(s, p: User) -> bytes:
                         "They support, but do not replace, clinical judgement.", small))
     doc.build(el)
     return buf.getvalue()
+
+
+def _x(text) -> str:
+    """Text from the database is printed as text: ReportLab paragraphs interpret <tags> (links, fonts), so a note
+    must never be able to add a link or break the report (docs/security_audit.md M-4)."""
+    return _esc(str(text or ""), {'"': "&quot;"})
 
 
 def _deg(v):

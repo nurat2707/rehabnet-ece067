@@ -1,17 +1,23 @@
 """RehabNet web server (FastAPI).
 
-Run:  .venv\\Scripts\\python -m uvicorn app.server.main:app --port 8000      (from the project root)
-Then open http://localhost:8000
+Local demo:  .\\run_app.ps1   (development mode)   - or by hand, from the project root:
+    $env:REHABNET_ENV="development"; .venv\\Scripts\\python -m uvicorn app.server.main:app --port 8000 --no-server-header
+Then open http://localhost:8000. Without REHABNET_ENV=development the server runs in production mode and needs its keys
+from the environment - see docs/OPERATIONS.md. Security design and audit: docs/security_audit.md.
 """
 from __future__ import annotations
 
+import asyncio
 import datetime as dt
 import json
+import logging
+import math
 import os
 import sys
+import time
 
 from fastapi import Depends, FastAPI, HTTPException, Request, WebSocket, WebSocketDisconnect
-from fastapi.responses import FileResponse, JSONResponse, Response
+from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
@@ -20,13 +26,38 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspa
 from rehabnet.core.exercises import EXERCISES, exercise_name, get_exercise, is_known  # noqa: E402
 
 from . import security as sec  # noqa: E402
-from .config import WEB_DIR  # noqa: E402
-from .db import Assignment, AuditLog, Baseline, SessionLocal, User, init_db, now  # noqa: E402
+from .config import (DATA_DIR, MAX_BODY_BYTES, MAX_UPLOAD_BYTES, SESSION_HOURS, SESSION_IDLE_MINUTES,  # noqa: E402
+                     TEMP_PASSWORD_HOURS, WEB_DIR, WS_MAX_FPS, WS_MAX_FRAMES, WS_MAX_MESSAGE_BYTES, WS_MAX_MINUTES,
+                     WS_MAX_PER_USER,
+                     production, require_doctor_mfa)
+from .db import Assignment, AuditLog, AuthSession, Baseline, SessionLocal, User, init_db, now  # noqa: E402
 from .db import Session as ExSession  # noqa: E402
 from .engine import LiveSession  # noqa: E402
+from .ratelimit import limiter  # noqa: E402
 
-app = FastAPI(title="RehabNet", version="1.0")
+_PROD = production()
+# the interactive API documentation is a map of every endpoint: development only
+app = FastAPI(title="RehabNet", version="1.0", docs_url=None if _PROD else "/docs", redoc_url=None if _PROD else "/redoc",
+              openapi_url=None if _PROD else "/openapi.json")
 init_db()
+
+# security events: audit table + a JSON-lines log (stderr and data/security.log) for alerting (docs/OPERATIONS.md)
+seclog = logging.getLogger("rehabnet.security")
+if not seclog.handlers:
+    seclog.setLevel(logging.INFO)
+    _h = logging.StreamHandler()
+    _h.setFormatter(logging.Formatter("%(asctime)s SECURITY %(message)s"))
+    seclog.addHandler(_h)
+    try:
+        os.makedirs(DATA_DIR, exist_ok=True)
+        _f = logging.FileHandler(os.path.join(DATA_DIR, "security.log"), encoding="utf-8")
+        _f.setFormatter(logging.Formatter("%(message)s"))
+        seclog.addHandler(_f)
+    except OSError:
+        pass
+ALERT = {"login_failed_burst", "mfa_locked", "mfa_disabled", "mfa_enabled", "password_changed", "patient_password_reset",
+         "sessions_revoked", "csrf_blocked", "ws_origin_blocked", "temp_password_expired"}
+COOKIE = "rn_session"
 
 
 def _cleanup_unfinished():
@@ -52,20 +83,98 @@ def db():
         s.close()
 
 
-def audit(s, user_id, action, detail=""):
-    s.add(AuditLog(user_id=user_id, action=action, detail=detail[:500]))
+def client_ip(conn) -> str:
+    """The client's address. Behind a reverse proxy uvicorn takes it from X-Forwarded-For - but only from the proxies
+    listed in REHABNET_TRUSTED_PROXIES / --forwarded-allow-ips (never from anyone)."""
+    return conn.client.host if conn.client else "unknown"
+
+
+def user_agent(conn) -> str:
+    return (conn.headers.get("user-agent") or "")[:200]
+
+
+def audit(s, user_id, action, detail="", request=None):
+    ip, ua = (client_ip(request), user_agent(request)) if request is not None else (None, None)
+    s.add(AuditLog(user_id=user_id, action=action, detail=detail[:500], ip=ip, user_agent=ua))
     s.commit()
+    if action in ALERT:
+        seclog.warning(json.dumps(dict(event=action, user_id=user_id, detail=detail[:200], ip=ip, at=now().isoformat() + "Z")))
+
+
+# ------------------------------------------------------------------ sign-in sessions
+def start_session(s, u: User, request) -> str:
+    """Create a server-side session for a successful sign-in; return its login token."""
+    sid = sec.new_session_id()
+    s.add(AuthSession(id=sid, user_id=u.id, expires=now() + dt.timedelta(hours=SESSION_HOURS),
+                      ip=client_ip(request), user_agent=user_agent(request)))
+    s.commit()
+    return sec.make_token(u.id, u.role, sid=sid, hours=SESSION_HOURS)
+
+
+def set_session_cookie(resp: Response, token: str, request: Request):
+    """HttpOnly: scripts in the page cannot read the token. SameSite=Strict: other sites cannot send it."""
+    resp.set_cookie(COOKIE, token, max_age=int(SESSION_HOURS * 3600), httponly=True, samesite="strict", path="/",
+                    secure=request.url.scheme == "https")
+
+
+def revoke_sessions(s, user_id: int, keep: str | None = None) -> int:
+    q = s.query(AuthSession).filter(AuthSession.user_id == user_id, AuthSession.revoked.is_(False))
+    if keep:
+        q = q.filter(AuthSession.id != keep)
+    n = q.update({"revoked": True}, synchronize_session=False)
+    s.commit()
+    return n
+
+
+def token_of(conn) -> tuple[str, bool]:
+    """(token, came_from_cookie). API clients may send 'Authorization: Bearer'; the web app uses the cookie."""
+    auth = conn.headers.get("authorization", "")
+    if auth.lower().startswith("bearer "):
+        return auth[7:], False
+    return conn.cookies.get(COOKIE, ""), True
+
+
+def session_user(s, token: str) -> tuple[User, AuthSession] | None:
+    """Valid, unrevoked, not expired, not idle -> (user, session); updates last_seen."""
+    data = sec.read_token(token) if token else None
+    if not data or data.get("stage") != "full" or not data.get("sid"):
+        return None
+    a = s.get(AuthSession, data["sid"])
+    t = now()
+    if a is None or a.revoked or a.expires < t or a.last_seen < t - dt.timedelta(minutes=SESSION_IDLE_MINUTES):
+        return None
+    u = s.get(User, int(data["sub"]))
+    if u is None or a.user_id != u.id:
+        return None
+    if (t - a.last_seen).total_seconds() > 60:
+        a.last_seen = t
+        s.commit()
+    return u, a
+
+
+# endpoints a user may still call before changing a temporary password / setting up compulsory two-factor
+SETUP_PATHS = ("/api/me", "/api/me/password", "/api/me/mfa/setup", "/api/me/mfa/enable", "/api/auth/logout",
+               "/api/me/sessions", "/api/me/sessions/revoke_others", "/api/me/activity")
+
+
+def pending_requirement(u: User) -> dict | None:
+    if u.must_change_pw:
+        return dict(code="password_change_required", message="Choose your own password first (Settings).")
+    if u.role == "doctor" and require_doctor_mfa() and not u.mfa_enabled:
+        return dict(code="mfa_setup_required", message="Doctors must turn on two-factor sign-in first (Settings).")
+    return None
 
 
 def current_user(request: Request, s=Depends(db)) -> User:
-    auth = request.headers.get("authorization", "")
-    tok = auth[7:] if auth.lower().startswith("bearer ") else request.cookies.get("rn_token", "")
-    data = sec.read_token(tok) if tok else None
-    if not data or data.get("stage") != "full":
-        raise HTTPException(401, "Please log in")
-    u = s.get(User, int(data["sub"]))
-    if not u:
-        raise HTTPException(401, "Please log in")
+    tok, _ = token_of(request)
+    found = session_user(s, tok)
+    if found is None:
+        raise HTTPException(401, "Please sign in")
+    u, a = found
+    request.state.sid = a.id
+    req = pending_requirement(u)
+    if req and request.url.path not in SETUP_PATHS:
+        raise HTTPException(403, req)
     return u
 
 
@@ -83,8 +192,10 @@ def patient_of(s, doctor: User, pid: int) -> User:
 
 
 def user_json(u: User):
+    req = pending_requirement(u)
     return dict(id=u.id, role=u.role, username=u.username, full_name=u.full_name, mfa_enabled=u.mfa_enabled,
-                must_change_pw=u.must_change_pw, condition=u.condition, birth_year=u.birth_year)
+                must_change_pw=u.must_change_pw, condition=u.condition, birth_year=u.birth_year,
+                requirement=req["code"] if req else None, mfa_required=u.role == "doctor" and require_doctor_mfa())
 
 
 def assignment_json(a: Assignment):
@@ -122,48 +233,90 @@ def baseline_json(b: Baseline):
 
 # ------------------------------------------------------------------ auth
 class LoginIn(BaseModel):
-    username: str
-    password: str
+    username: str = Field(max_length=200)
+    password: str = Field(max_length=200)
 
 
 class CodeIn(BaseModel):
-    code: str
-    mfa_token: str | None = None
+    code: str = Field(max_length=12)
+    mfa_token: str | None = Field(None, max_length=2000)
+
+
+LOGIN_FAIL = "Wrong username or password."
+LOGIN_LOCK = "Too many attempts. Try again in {minutes} minute(s)."
+
+
+def _login_keys(ip: str, uname: str):
+    # failures per address+account (an attacker cannot lock the real user out from elsewhere), per address (password
+    # spraying), per account from anywhere (distributed guessing)
+    return [(f"login:{ip}:{uname}", 5, 900), (f"login-ip:{ip}", 20, 600), (f"login-acct:{uname}", 50, 3600)]
 
 
 @app.post("/api/auth/login")
-def login(body: LoginIn, s=Depends(db)):
-    u = s.query(User).filter(User.username == body.username.strip().lower()).first()
-    if u and u.locked_until and u.locked_until > now():
-        raise HTTPException(429, "Too many failed attempts. Try again in a few minutes.")
-    if not u or not sec.check_password(body.password, u.pw_hash):
-        if u:
-            u.failed_logins += 1
-            if u.failed_logins >= 5:
-                u.locked_until = now() + dt.timedelta(minutes=5)
-                u.failed_logins = 0
-            s.commit()
-            audit(s, u.id, "login_failed")
-        raise HTTPException(401, "Wrong username or password")
-    u.failed_logins = 0
-    s.commit()
+def login(body: LoginIn, request: Request, response: Response, s=Depends(db)):
+    ip, uname = client_ip(request), body.username.strip().lower()[:64]
+    keys = _login_keys(ip, uname)
+    limiter.blocked(keys, LOGIN_LOCK)
+    u = s.query(User).filter(User.username == uname).first()
+    ok = sec.check_password(body.password, u.pw_hash if u else sec.DUMMY_HASH) and u is not None   # same time either way
+    if not ok:
+        for k, _, _ in keys:
+            limiter.add(k)
+        if u is not None:
+            audit(s, u.id, "login_failed", request=request)
+            if limiter.retry_after(keys[2][0], keys[2][1], keys[2][2]):
+                audit(s, u.id, "login_failed_burst", "50 failed sign-ins within an hour", request=request)
+        raise HTTPException(401, LOGIN_FAIL)
+    if u.must_change_pw and u.temp_pw_expires and u.temp_pw_expires < now():
+        audit(s, u.id, "temp_password_expired", request=request)
+        raise HTTPException(401, "This temporary password has expired - ask your doctor for a new one.")
     if u.mfa_enabled:
         return dict(mfa_required=True, mfa_token=sec.make_token(u.id, u.role, stage="mfa"))
-    audit(s, u.id, "login")
-    return dict(token=sec.make_token(u.id, u.role), user=user_json(u))
+    token = start_session(s, u, request)
+    set_session_cookie(response, token, request)
+    audit(s, u.id, "login", request=request)
+    return dict(token=token, user=user_json(u))
 
 
 @app.post("/api/auth/mfa/verify")
-def mfa_verify(body: CodeIn, s=Depends(db)):
+def mfa_verify(body: CodeIn, request: Request, response: Response, s=Depends(db)):
     data = sec.read_token(body.mfa_token or "")
     if not data or data.get("stage") != "mfa":
-        raise HTTPException(401, "Login expired, start again")
+        raise HTTPException(401, "Sign-in expired, start again")
     u = s.get(User, int(data["sub"]))
-    if not sec.check_totp(u.totp_secret, body.code):
-        audit(s, u.id, "mfa_failed")
+    if u is None or not u.mfa_enabled:
+        raise HTTPException(401, "Sign-in expired, start again")
+    if u.mfa_locked_until and u.mfa_locked_until > now():
+        minutes = max(1, math.ceil((u.mfa_locked_until - now()).total_seconds() / 60))
+        raise HTTPException(429, f"Too many wrong codes. Try again in {minutes} minute(s).")
+    step = sec.totp_step(u.totp_secret, body.code, u.totp_last_step or 0)
+    if step is None:
+        u.mfa_failed = (u.mfa_failed or 0) + 1
+        if u.mfa_failed >= 5:                       # 5 wrong codes -> 15 minutes, for every sign-in token
+            u.mfa_failed, u.mfa_locked_until = 0, now() + dt.timedelta(minutes=15)
+            s.commit()
+            audit(s, u.id, "mfa_locked", "5 wrong two-factor codes", request=request)
+        else:
+            s.commit()
+            audit(s, u.id, "mfa_failed", request=request)
         raise HTTPException(401, "Wrong code")
-    audit(s, u.id, "login_mfa")
-    return dict(token=sec.make_token(u.id, u.role), user=user_json(u))
+    u.totp_last_step, u.mfa_failed, u.mfa_locked_until = step, 0, None
+    s.commit()
+    token = start_session(s, u, request)
+    set_session_cookie(response, token, request)
+    audit(s, u.id, "login_mfa", request=request)
+    return dict(token=token, user=user_json(u))
+
+
+@app.post("/api/auth/logout")
+def logout(request: Request, response: Response, u: User = Depends(current_user), s=Depends(db)):
+    a = s.get(AuthSession, request.state.sid)
+    if a is not None:
+        a.revoked = True
+        s.commit()
+    response.delete_cookie(COOKIE, path="/")
+    audit(s, u.id, "logout", request=request)
+    return dict(ok=True)
 
 
 @app.get("/api/me")
@@ -172,52 +325,116 @@ def me(u: User = Depends(current_user)):
 
 
 class PwIn(BaseModel):
-    old_password: str
-    new_password: str = Field(min_length=8)
+    old_password: str = Field(max_length=200)
+    new_password: str = Field(max_length=200)
+
+
+def _check_own_password(s, u: User, pw: str, request: Request):
+    """Re-authentication for sensitive changes, throttled like sign-in."""
+    limiter.blocked([(f"reauth:{u.id}", 5, 900)], LOGIN_LOCK)
+    if not sec.check_password(pw or "", u.pw_hash):
+        limiter.add(f"reauth:{u.id}")
+        audit(s, u.id, "reauth_failed", request=request)
+        raise HTTPException(400, "Current password is wrong")
 
 
 @app.post("/api/me/password")
-def change_password(body: PwIn, u: User = Depends(current_user), s=Depends(db)):
+def change_password(body: PwIn, request: Request, u: User = Depends(current_user), s=Depends(db)):
     u = s.get(User, u.id)
-    if not sec.check_password(body.old_password, u.pw_hash):
-        raise HTTPException(400, "Current password is wrong")
+    _check_own_password(s, u, body.old_password, request)
+    problem = sec.password_problem(body.new_password, u.username)
+    if problem:
+        raise HTTPException(400, problem)
+    if sec.check_password(body.new_password, u.pw_hash):
+        raise HTTPException(400, "Choose a password different from the current one.")
     u.pw_hash = sec.hash_password(body.new_password)
-    u.must_change_pw = False
+    u.must_change_pw, u.temp_pw_expires = False, None
     s.commit()
-    audit(s, u.id, "password_changed")
-    return dict(ok=True)
+    n = revoke_sessions(s, u.id, keep=request.state.sid)      # sign out every other device
+    audit(s, u.id, "password_changed", f"{n} other session(s) signed out", request=request)
+    return dict(ok=True, other_sessions_signed_out=n)
+
+
+class PasswordIn(BaseModel):
+    password: str = Field(max_length=200)
+
+
+class DisableMfaIn(BaseModel):
+    password: str = Field(max_length=200)
+    code: str = Field(max_length=12)
 
 
 @app.post("/api/me/mfa/setup")
-def mfa_setup(u: User = Depends(current_user), s=Depends(db)):
+def mfa_setup(body: PasswordIn, request: Request, u: User = Depends(current_user), s=Depends(db)):
+    """Start setting up (or replacing) the authenticator. Needs the password; two-factor stays as it was until the
+    new code is confirmed (/api/me/mfa/enable)."""
     u = s.get(User, u.id)
-    u.totp_secret = sec.new_totp_secret()
-    u.mfa_enabled = False
+    _check_own_password(s, u, body.password, request)
+    u.totp_pending = sec.new_totp_secret()
     s.commit()
-    uri = sec.totp_uri(u.totp_secret, u.username)
-    return dict(secret=u.totp_secret, uri=uri, qr_png_b64=sec.totp_qr_png_b64(uri))
+    uri = sec.totp_uri(u.totp_pending, u.username)
+    return dict(secret=u.totp_pending, uri=uri, qr_png_b64=sec.totp_qr_png_b64(uri))
 
 
 @app.post("/api/me/mfa/enable")
-def mfa_enable(body: CodeIn, u: User = Depends(current_user), s=Depends(db)):
+def mfa_enable(body: CodeIn, request: Request, u: User = Depends(current_user), s=Depends(db)):
     u = s.get(User, u.id)
-    if not sec.check_totp(u.totp_secret, body.code):
+    limiter.check(f"mfa-enable:{u.id}", 10, 900, "Too many attempts - wait a few minutes.")
+    step = sec.totp_step(u.totp_pending, body.code, 0) if u.totp_pending else None
+    if step is None:
         raise HTTPException(400, "Wrong code - check the time on your phone and try again")
-    u.mfa_enabled = True
+    u.totp_secret, u.totp_pending, u.totp_last_step, u.mfa_enabled = u.totp_pending, None, step, True
     s.commit()
-    audit(s, u.id, "mfa_enabled")
+    n = revoke_sessions(s, u.id, keep=request.state.sid)
+    audit(s, u.id, "mfa_enabled", f"{n} other session(s) signed out", request=request)
     return dict(ok=True)
 
 
 @app.post("/api/me/mfa/disable")
-def mfa_disable(body: CodeIn, u: User = Depends(current_user), s=Depends(db)):
+def mfa_disable(body: DisableMfaIn, request: Request, u: User = Depends(current_user), s=Depends(db)):
+    """Needs the password AND a current code. Doctors cannot turn it off where it is compulsory."""
     u = s.get(User, u.id)
-    if u.mfa_enabled and not sec.check_totp(u.totp_secret, body.code):
-        raise HTTPException(400, "Wrong code")
-    u.mfa_enabled, u.totp_secret = False, None
+    if u.role == "doctor" and require_doctor_mfa():
+        raise HTTPException(403, "Two-factor sign-in is compulsory for doctors.")
+    _check_own_password(s, u, body.password, request)
+    if u.mfa_enabled:
+        step = sec.totp_step(u.totp_secret, body.code, u.totp_last_step or 0)
+        if step is None:
+            raise HTTPException(400, "Wrong code")
+        u.totp_last_step = step
+    u.mfa_enabled, u.totp_secret, u.totp_pending = False, None, None
     s.commit()
-    audit(s, u.id, "mfa_disabled")
+    audit(s, u.id, "mfa_disabled", request=request)
     return dict(ok=True)
+
+
+@app.get("/api/me/sessions")
+def my_sessions_list(request: Request, u: User = Depends(current_user), s=Depends(db)):
+    t = now()
+    rows = (s.query(AuthSession).filter(AuthSession.user_id == u.id, AuthSession.revoked.is_(False), AuthSession.expires > t)
+            .order_by(AuthSession.last_seen.desc()).all())
+    rows = [a for a in rows if a.last_seen >= t - dt.timedelta(minutes=SESSION_IDLE_MINUTES)]
+    return [dict(current=a.id == request.state.sid, created=a.created.isoformat() + "Z", last_seen=a.last_seen.isoformat() + "Z",
+                 ip=a.ip, device=a.user_agent) for a in rows]
+
+
+@app.post("/api/me/sessions/revoke_others")
+def revoke_other_sessions(request: Request, u: User = Depends(current_user), s=Depends(db)):
+    n = revoke_sessions(s, u.id, keep=request.state.sid)
+    audit(s, u.id, "sessions_revoked", f"{n} other session(s)", request=request)
+    return dict(ok=True, signed_out=n)
+
+
+SHOWN_EVENTS = {"login", "login_mfa", "login_failed", "login_failed_burst", "mfa_failed", "mfa_locked", "mfa_enabled",
+                "mfa_disabled", "password_changed", "sessions_revoked", "logout", "reauth_failed", "temp_password_expired"}
+
+
+@app.get("/api/me/activity")
+def my_activity(u: User = Depends(current_user), s=Depends(db)):
+    """The account's recent security events - lets the user notice sign-ins that were not theirs."""
+    rows = (s.query(AuditLog).filter(AuditLog.user_id == u.id, AuditLog.action.in_(SHOWN_EVENTS))
+            .order_by(AuditLog.at.desc()).limit(25).all())
+    return [dict(at=r.at.isoformat() + "Z", event=r.action, ip=r.ip, device=r.user_agent) for r in rows]
 
 
 # ------------------------------------------------------------------ exercise library
@@ -248,8 +465,8 @@ def samples():
 class PatientIn(BaseModel):
     full_name: str = Field(min_length=2, max_length=120)
     username: str = Field(min_length=3, max_length=64, pattern=r"^[a-zA-Z0-9_.-]+$")
-    condition: str | None = None
-    birth_year: int | None = None
+    condition: str | None = Field(None, max_length=200)
+    birth_year: int | None = Field(None, ge=1900, le=2100)
 
 
 @app.get("/api/patients")
@@ -311,16 +528,18 @@ def overview(d: User = Depends(doctor_only), s=Depends(db)):
 
 
 @app.post("/api/patients")
-def create_patient(body: PatientIn, d: User = Depends(doctor_only), s=Depends(db)):
+def create_patient(body: PatientIn, request: Request, d: User = Depends(doctor_only), s=Depends(db)):
+    limiter.check(f"create-patient:{d.id}", 30, 3600)
     uname = body.username.strip().lower()
     if s.query(User).filter(User.username == uname).first():
         raise HTTPException(400, "That username is taken")
     pw = sec.new_temp_password()
     p = User(role="patient", username=uname, full_name=body.full_name.strip(), pw_hash=sec.hash_password(pw),
-             must_change_pw=True, doctor_id=d.id, condition=body.condition, birth_year=body.birth_year)
+             must_change_pw=True, temp_pw_expires=now() + dt.timedelta(hours=TEMP_PASSWORD_HOURS), doctor_id=d.id,
+             condition=body.condition, birth_year=body.birth_year)
     s.add(p)
     s.commit()
-    audit(s, d.id, "patient_created", uname)
+    audit(s, d.id, "patient_created", uname, request=request)
     return dict(patient=user_json(p), temporary_password=pw)
 
 
@@ -338,13 +557,19 @@ def get_patient(pid: int, d: User = Depends(doctor_only), s=Depends(db)):
 
 
 @app.post("/api/patients/{pid}/reset_password")
-def reset_password(pid: int, d: User = Depends(doctor_only), s=Depends(db)):
+def reset_password(pid: int, request: Request, d: User = Depends(doctor_only), s=Depends(db)):
+    """New temporary password (expires, must be changed at first sign-in); every device of the patient is signed out.
+    Two-factor is reset too - this is the recovery path for a patient who lost their phone."""
+    limiter.check(f"reset:{d.id}", 20, 3600)
     p = patient_of(s, d, pid)
     pw = sec.new_temp_password()
     p.pw_hash, p.must_change_pw, p.mfa_enabled, p.totp_secret = sec.hash_password(pw), True, False, None
+    p.temp_pw_expires, p.totp_pending, p.mfa_failed, p.mfa_locked_until = now() + dt.timedelta(hours=TEMP_PASSWORD_HOURS), None, 0, None
     s.commit()
-    audit(s, d.id, "patient_password_reset", p.username)
-    return dict(temporary_password=pw)
+    n = revoke_sessions(s, p.id)
+    audit(s, d.id, "patient_password_reset", f"{p.username}: {n} session(s) signed out", request=request)
+    audit(s, p.id, "sessions_revoked", "password reset by the doctor", request=request)
+    return dict(temporary_password=pw, expires_hours=TEMP_PASSWORD_HOURS)
 
 
 class AssignIn(BaseModel):
@@ -353,7 +578,7 @@ class AssignIn(BaseModel):
     sets: int = Field(2, ge=1, le=10)
     reps: int = Field(10, ge=1, le=50)
     per_week: int = Field(5, ge=1, le=14)
-    notes: str = ""
+    notes: str = Field("", max_length=1000)
 
 
 @app.post("/api/patients/{pid}/assignments")
@@ -382,7 +607,7 @@ class AssignPatch(BaseModel):
     sets: int | None = Field(None, ge=1, le=10)
     reps: int | None = Field(None, ge=1, le=50)
     per_week: int | None = Field(None, ge=1, le=14)
-    notes: str | None = None
+    notes: str | None = Field(None, max_length=1000)
     active: bool | None = None
 
 
@@ -421,7 +646,8 @@ def progress(pid: int, u: User = Depends(current_user), s=Depends(db)):
 
 
 @app.get("/api/patients/{pid}/report.pdf")
-def report_pdf(pid: int, u: User = Depends(current_user), s=Depends(db)):
+def report_pdf(pid: int, request: Request, u: User = Depends(current_user), s=Depends(db)):
+    limiter.check(f"report:{u.id}", 20, 60)
     if u.role == "doctor":
         p = patient_of(s, u, pid)
     elif u.id == pid:
@@ -456,37 +682,104 @@ def my_sessions(u: User = Depends(current_user), s=Depends(db)):
 
 
 # ------------------------------------------------------------------ live session (WebSocket)
+_WS_ACTIVE: dict[int, int] = {}          # user id -> open live sessions
+_SOURCES = {"camera", "video", "sample", "file"}
+_VIEWS = {"front", "45°", "side", "profile", "half-profile"}
+
+
+def _origin_ok(ws: WebSocket) -> bool:
+    """Only the app's own pages may open a live session (cross-site WebSocket hijacking)."""
+    origin = ws.headers.get("origin")
+    if not origin:
+        return True                                  # non-browser clients send no Origin
+    allowed = {x.strip().rstrip("/") for x in os.environ.get("REHABNET_ALLOWED_ORIGINS", "").split(",") if x.strip()}
+    host = ws.headers.get("host", "")
+    return origin.rstrip("/") in allowed or origin.split("://", 1)[-1].rstrip("/") == host
+
+
+def _frame_ok(w) -> bool:
+    """33 landmarks x [x, y, z] in metres, finite and within +-10 m (or None: no person)."""
+    if w is None:
+        return True
+    if not isinstance(w, list) or len(w) != 33:
+        return False
+    for p in w:
+        if not isinstance(p, list) or len(p) != 3:
+            return False
+        for v in p:
+            if not isinstance(v, (int, float)) or isinstance(v, bool) or not math.isfinite(v) or abs(v) > 10:
+                return False
+    return True
+
+
 @app.websocket("/ws/session")
 async def ws_session(ws: WebSocket):
-    """Protocol (JSON text frames):
-    client -> {"type":"start","token":..., "assignment_id":.. | "exercise":..,"side":..,"target":.., "source":"camera"|"video"}
+    """Protocol (JSON text frames). Sign-in: the session cookie, or "token" in the start message (API clients).
+    client -> {"type":"start", "assignment_id":.. | "exercise":..,"side":..,"target":.., "source":"camera"|"video"}
     client -> {"type":"frame","t":ms,"w":[[x,y,z]*33] | null,"view":"front"|...}   (MediaPipe world landmarks)
     client -> {"type":"end"}
     server -> {"type":"ready",...} / {"type":"tick"|"rep_counted"|"rep_scored"|"no_person",...} / {"type":"summary",...}
+    Limits: own origin only, messages <= 64 KB, <= WS_MAX_FPS messages/s (faster senders wait), <= WS_MAX_FRAMES frames
+    and WS_MAX_MINUTES per session, <= WS_MAX_PER_USER sessions at once.
     """
+    if not _origin_ok(ws):
+        await ws.close(code=1008)
+        seclog.warning(json.dumps(dict(event="ws_origin_blocked", origin=ws.headers.get("origin"), ip=client_ip(ws))))
+        return
     await ws.accept()
     s = SessionLocal()
     live = rec = None
+    uid = None
     views = {}
+
+    async def fail(message):
+        await ws.send_text(json.dumps(dict(type="error", message=message)))
+
     try:
-        msg = json.loads(await ws.receive_text())
-        data = sec.read_token(msg.get("token", ""))
-        if msg.get("type") != "start" or not data or data.get("stage") != "full":
-            await ws.send_text(json.dumps(dict(type="error", message="Please log in again")))
+        raw = await ws.receive_text()
+        if len(raw) > WS_MAX_MESSAGE_BYTES:
+            await fail("Message too large")
             return
-        u = s.get(User, int(data["sub"]))
+        msg = json.loads(raw)
+        tok, _ = token_of(ws)
+        found = session_user(s, msg.get("token") or tok) if msg.get("type") == "start" else None
+        if found is None:
+            await fail("Please sign in again")
+            return
+        u, _a = found
+        if pending_requirement(u):
+            await fail(pending_requirement(u)["message"])
+            return
+        if limiter.hit(f"ws-start:{u.id}", 10, 60):
+            await fail("Too many sessions started - wait a minute.")
+            return
+        if _WS_ACTIVE.get(u.id, 0) >= WS_MAX_PER_USER:
+            await fail("You already have a live session open - close it first.")
+            return
+        uid = u.id
+        _WS_ACTIVE[uid] = _WS_ACTIVE.get(uid, 0) + 1
         a = None
         if msg.get("assignment_id"):
-            a = s.get(Assignment, int(msg["assignment_id"]))
+            try:
+                a = s.get(Assignment, int(msg["assignment_id"]))
+            except (TypeError, ValueError):
+                a = None
             if not a or a.patient_id != u.id:
-                await ws.send_text(json.dumps(dict(type="error", message="Exercise not found")))
+                await fail("Exercise not found")
                 return
             exn, side, target = a.exercise, a.side, a.reps * a.sets
         else:
-            exn, side, target = msg.get("exercise"), msg.get("side"), int(msg.get("target", 10))
+            exn, side = msg.get("exercise"), msg.get("side")
+            try:
+                target = int(msg.get("target", 10))
+            except (TypeError, ValueError):
+                target = 10
+            target = min(max(target, 1), 500)
+            if side not in ("l", "r", None):
+                side = None
         from .custom import can_use
-        if not is_known(exn) or not can_use(s, u, exn, a):
-            await ws.send_text(json.dumps(dict(type="error", message="Unknown exercise")))
+        if not isinstance(exn, str) or not is_known(exn) or not can_use(s, u, exn, a):
+            await fail("Unknown exercise")
             return
         personal = pth = pq = None
         b = s.query(Baseline).filter(Baseline.patient_id == u.id, Baseline.exercise == exn, Baseline.side == side).order_by(Baseline.created.desc()).first()
@@ -496,31 +789,64 @@ async def ws_session(ws: WebSocket):
             personal, pth = model_from_baseline(exn, side, bdata), personal_thresholds(exn, side, bdata)
             pq = quality_from_baseline(exn, side, bdata)
         live = LiveSession(exn, side, target, personal_model=personal, thresholds=pth, personal_quality=pq)
+        source = msg.get("source") if msg.get("source") in _SOURCES else "camera"
         rec = ExSession(patient_id=u.id, assignment_id=a.id if a else None, exercise=exn, side=live.side,
-                        target_reps=target, source=msg.get("source", "camera")[:10])
+                        target_reps=target, source=source)
         s.add(rec)
         s.commit()
         await ws.send_text(json.dumps(dict(type="ready", session_id=rec.id, exercise=exn, name=exercise_name(exn),
-                                           side=live.side, target=target, personal=personal is not None)))
+                                           side=live.side, target=target, personal=personal is not None,
+                                           max_minutes=WS_MAX_MINUTES)))
         last_tick = 0.0
+        started = time.monotonic()
+        window, window_start, frames = 0, time.monotonic(), 0
         while True:
-            m = json.loads(await ws.receive_text())
+            raw = await ws.receive_text()
+            if len(raw) > WS_MAX_MESSAGE_BYTES:
+                await fail("Message too large")
+                break
+            if time.monotonic() - started > WS_MAX_MINUTES * 60:
+                await fail(f"Sessions end after {WS_MAX_MINUTES} minutes - your repetitions are saved.")
+                break
+            try:
+                m = json.loads(raw)
+            except ValueError:
+                continue
+            if not isinstance(m, dict):
+                continue
             if m.get("type") == "frame":
-                if m.get("view"):
-                    views[m["view"]] = views.get(m["view"], 0) + 1
-                evs = live.add_frame(float(m.get("t", 0)), m.get("w"))
+                t0 = time.monotonic()
+                if t0 - window_start >= 1.0:
+                    window, window_start = 0, t0
+                window += 1
+                if window > WS_MAX_FPS:              # flood guard: slow the sender down instead of losing frames
+                    await asyncio.sleep(max(0.0, 1.0 - (t0 - window_start)))
+                    window, window_start = 1, time.monotonic()
+                frames += 1
+                if frames > WS_MAX_FRAMES:
+                    await fail("This session is too long - your repetitions are saved.")
+                    break
+                t, w = m.get("t", 0), m.get("w")
+                if not isinstance(t, (int, float)) or isinstance(t, bool) or not math.isfinite(t) or not _frame_ok(w):
+                    continue
+                v = m.get("view")
+                if isinstance(v, str) and v in _VIEWS:
+                    views[v] = views.get(v, 0) + 1
+                evs = live.add_frame(float(t), w)
                 out = [e for e in evs if e["type"] != "tick"]
                 ticks = [e for e in evs if e["type"] == "tick"]
-                if ticks and float(m.get("t", 0)) - last_tick >= 100:
+                if ticks and float(t) - last_tick >= 100:
                     out.append(ticks[-1])
-                    last_tick = float(m.get("t", 0))
+                    last_tick = float(t)
                 for e in out:
                     await ws.send_text(json.dumps(e))
             elif m.get("type") == "end":
                 break
-    except WebSocketDisconnect:
+    except (WebSocketDisconnect, ValueError):
         pass
     finally:
+        if uid is not None:
+            _WS_ACTIVE[uid] = max(0, _WS_ACTIVE.get(uid, 1) - 1)
         if live is not None and rec is not None:
             n_before = len(live.results)
             res = live.finish()
@@ -604,23 +930,112 @@ def health():
     return dict(ok=True, time=now().isoformat())
 
 
+# ------------------------------------------------------------------ request pipeline: limits, CSRF, HTTPS, headers
+CSP = ("default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; "
+       "img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' ws: wss:; worker-src 'self' blob:; "
+       "font-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'")
+_UPLOAD_PATHS = ("/recordings",)
+_LOCAL = {"localhost", "127.0.0.1", "::1", "testserver"}
+
+
+class BodyLimit:
+    """Reject request bodies over the limit while they arrive (also without a Content-Length header): 1 MB, 12 MB for
+    exercise recordings. Pure ASGI so large bodies are never buffered."""
+
+    def __init__(self, app):
+        self.app = app
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] != "http":
+            return await self.app(scope, receive, send)
+        limit = MAX_UPLOAD_BYTES if scope["path"].endswith(_UPLOAD_PATHS) else MAX_BODY_BYTES
+        cl = dict(scope.get("headers") or []).get(b"content-length")
+        if cl is not None and cl.isdigit() and int(cl) > limit:
+            return await self._too_large(send)
+        seen, over, sent = 0, False, False
+
+        async def capped():
+            nonlocal seen, over
+            msg = await receive()
+            if msg["type"] == "http.request":
+                seen += len(msg.get("body", b""))
+                if seen > limit:
+                    over = True
+                    raise _TooLarge()
+            return msg
+
+        async def guarded_send(message):
+            # the framework may turn the interrupted read into its own error response: answer 413 instead
+            nonlocal sent
+            if over:
+                if message["type"] == "http.response.start" and not sent:
+                    sent = True
+                    await self._too_large(send)
+                return
+            await send(message)
+        try:
+            await self.app(scope, capped, guarded_send)
+        except _TooLarge:
+            if not sent:
+                await self._too_large(send)
+
+    @staticmethod
+    async def _too_large(send):
+        body = b'{"detail":"Request too large"}'
+        await send({"type": "http.response.start", "status": 413, "headers": [(b"content-type", b"application/json"),
+                                                                              (b"content-length", str(len(body)).encode())]})
+        await send({"type": "http.response.body", "body": body})
+
+
+class _TooLarge(Exception):
+    pass
+
+
 @app.middleware("http")
-async def security_headers(request: Request, call_next):
+async def security_pipeline(request: Request, call_next):
+    path = request.url.path
+    host = (request.url.hostname or "").lower()
+    # HTTPS only in production (the proxy terminates TLS and sets X-Forwarded-Proto); localhost stays usable
+    if _PROD and request.url.scheme == "http" and host not in _LOCAL:
+        return RedirectResponse(str(request.url.replace(scheme="https")), status_code=308)
+    if path.startswith("/api/"):
+        ra = limiter.hit(f"api-ip:{client_ip(request)}", 1200, 60)          # flood guard per address
+        if ra:
+            return JSONResponse({"detail": "Too many requests - please wait a moment."}, status_code=429,
+                                headers={"Retry-After": str(int(ra) + 1)})
+        # CSRF: a request authenticated by the cookie must come from the app itself (custom header + same origin)
+        if (request.method not in ("GET", "HEAD", "OPTIONS") and not request.headers.get("authorization") and request.cookies.get(COOKIE)
+                and path not in ("/api/auth/login", "/api/auth/mfa/verify")):        # these two do not use the cookie
+            origin = request.headers.get("origin")
+            same = origin is None or origin.split("://", 1)[-1].rstrip("/") == request.headers.get("host", "")
+            if request.headers.get("x-requested-with") != "RehabNet" or not same:
+                seclog.warning(json.dumps(dict(event="csrf_blocked", path=path, origin=origin, ip=client_ip(request))))
+                return JSONResponse({"detail": "Request blocked"}, status_code=403)
     resp = await call_next(request)
-    resp.headers["X-Content-Type-Options"] = "nosniff"
-    resp.headers["X-Frame-Options"] = "DENY"
-    resp.headers["Referrer-Policy"] = "no-referrer"
-    resp.headers["Permissions-Policy"] = "camera=(self)"
-    if request.url.path.startswith("/api/"):
-        resp.headers["Cache-Control"] = "no-store"
-    elif request.url.path.startswith("/static/"):
-        resp.headers["Cache-Control"] = "no-cache"   # always revalidate app code so updates reach users
+    h = resp.headers
+    h["X-Content-Type-Options"] = "nosniff"
+    h["X-Frame-Options"] = "DENY"
+    h["Referrer-Policy"] = "no-referrer"
+    h["Permissions-Policy"] = "camera=(self), microphone=(), geolocation=(), payment=()"
+    h["Cross-Origin-Opener-Policy"] = "same-origin"
+    h["Cross-Origin-Resource-Policy"] = "same-origin"
+    if not path.startswith(("/docs", "/redoc")):
+        h["Content-Security-Policy"] = CSP
+    if request.url.scheme == "https":
+        h["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains"
+    if path.startswith("/api/"):
+        h["Cache-Control"] = "no-store"
+    elif path.startswith("/static/"):
+        h["Cache-Control"] = "no-cache"   # always revalidate app code so updates reach users
     return resp
+
+
+app.add_middleware(BodyLimit)
 
 
 @app.exception_handler(HTTPException)
 async def http_err(request: Request, exc: HTTPException):
-    return JSONResponse(status_code=exc.status_code, content=dict(detail=exc.detail))
+    return JSONResponse(status_code=exc.status_code, content=dict(detail=exc.detail), headers=getattr(exc, "headers", None))
 
 
 # doctor-created exercises (Milestone 8): routes + the exercises built so far

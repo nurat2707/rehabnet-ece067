@@ -100,7 +100,7 @@ export async function liveView(root, { assignment = null, exercise = null, side 
     }
     cv.width = vid.videoWidth; cv.height = vid.videoHeight;
     ws = new WebSocket((location.protocol === "https:" ? "wss://" : "ws://") + location.host + "/ws/session");
-    ws.onopen = () => ws.send(JSON.stringify({ type: "start", token: state.token, assignment_id: assignment?.id, exercise: exKey, side: sd, target: tgt, source: kind === "camera" ? "camera" : "video" }));
+    ws.onopen = () => ws.send(JSON.stringify({ type: "start", assignment_id: assignment?.id, exercise: exKey, side: sd, target: tgt, source: kind === "camera" ? "camera" : "video" }));
     ws.onmessage = (ev) => onEvent(JSON.parse(ev.data));
     ws.onclose = () => { if (!ended) { running = false; showMsg("Connection to the server was lost. Your repetitions so far are saved.", 0); } };
     root.querySelector("#stop").classList.remove("hide");

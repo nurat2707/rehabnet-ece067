@@ -1,6 +1,6 @@
 // RehabNet single-page app: shell, routing, sign-in, doctor portal, patient portal (design: docs/ui_redesign_plan.md).
 import { $, api, avatar, bar, barChart, delta, drawer, empty, esc, fmtDate, icon, kpi, lineChart, logout, modal, pageHead, ring,
-  scoreBand, scoreColor, scorePill, setToken, sideText, sparkline, state, toast, FACTOR } from "./ui.js";
+  scoreBand, scoreColor, scorePill, sideText, sparkline, state, toast, FACTOR } from "./ui.js";
 import { liveView } from "./live.js";
 import { figure, recordView } from "./record.js";
 
@@ -29,10 +29,12 @@ const routes = [
 
 async function router() {
   const h = location.hash || "#/";
-  if (!state.token && h !== "#/login") { location.hash = "#/login"; return; }
-  if (state.token && !state.user) {
-    try { state.user = await api("/api/me"); } catch { return; }
+  if (!state.user) {
+    try { state.user = await api("/api/me"); } catch { state.user = null; }       // the session cookie decides
   }
+  if (!state.user && h !== "#/login") { location.hash = "#/login"; return; }
+  if (state.user && h === "#/login") { location.hash = "#/"; return; }
+  if (state.user?.requirement && h !== "#/settings") { location.hash = "#/settings"; return; }   // the server enforces it too
   renderShell();
   document.body.classList.remove("nav-open");
   for (const [re, fn] of routes) {
@@ -120,8 +122,8 @@ async function loginView() {
       if (mfaToken) r = await api("/api/auth/mfa/verify", { method: "POST", body: { code: $("#c").value, mfa_token: mfaToken } });
       else r = await api("/api/auth/login", { method: "POST", body: { username: $("#u").value, password: $("#p").value } });
       if (r.mfa_required) { mfaToken = r.mfa_token; $("#mfa").classList.remove("hide"); $("#c").focus(); return; }
-      setToken(r.token); state.user = r.user;
-      if (r.user.must_change_pw) { toast("Please choose your own password"); location.hash = "#/settings"; }
+      state.user = r.user;
+      if (r.user.requirement) { toast(r.user.requirement === "mfa_setup_required" ? "Doctors must turn on two-factor sign-in first" : "Please choose your own password"); location.hash = "#/settings"; }
       else location.hash = "#/";
     } catch (ex) { err.innerHTML = `${icon("alert", "sm")}<span>${esc(ex.message)}</span>`; err.classList.remove("hide"); }
   };
@@ -368,7 +370,7 @@ async function sessionView(sid) {
   app.innerHTML = `
   ${pageHead({ crumbs, title: `${esc(x.name)}${x.side ? ` <span class="muted" style="font-weight:500">(${sideText(x.side)})</span>` : ""}`,
     sub: `${fmtDate(x.started)} · ${d.duration_s ? Math.round(d.duration_s) + " s" : ""} · camera ${esc(x.camera_view || "–")}${x.source === "video" ? " · from a video" : ""}`,
-    actions: `<button class="btn secondary" onclick="history.back()">${icon("chevron-left", "sm")}Back</button>` })}
+    actions: `<button class="btn secondary" id="backBtn">${icon("chevron-left", "sm")}Back</button>` })}
   <div class="kpis">
     ${kpi("Repetitions", `${x.reps}<small> / ${x.target_reps}</small>`, { ic: "activity", foot: x.reps >= x.target_reps ? "target reached" : `${x.target_reps - x.reps} short of the target` })}
     ${kpi("Average score", `<span style="color:${scoreColor(x.mean_score ?? 0)}">${x.mean_score == null ? "–" : Math.round(x.mean_score)}</span>`, { ic: "target", foot: bandText[scoreBand(x.mean_score)] })}
@@ -393,6 +395,7 @@ async function sessionView(sid) {
     <p class="small" style="margin-top:0">If you supervised this session and the movement is what you want from this patient, approve its repetitions. Later sessions of ${esc(x.name.toLowerCase())}${x.side ? ` (${sideText(x.side)})` : ""} are then judged against the patient's own movement: a smaller range you accept is no longer reported as a mistake, posture errors still are, and the counter adapts to their range.</p>
     <div class="row mt" id="blreps" style="gap:.5rem 1.1rem">${reps.map((r) => `<label class="check"><input type="checkbox" value="${r.n}" checked> #${r.n} ${scorePill(r.score)}</label>`).join("")}</div></div>
     <div class="panel-foot row spread"><span class="small muted" id="blnote"></span><button class="btn" id="bl">${icon("check", "sm")}Use ticked repetitions as baseline</button></div></section>` : ""}`;
+  $("#backBtn").onclick = () => history.back();
   app.querySelectorAll("[data-lab]").forEach((b) => (b.onclick = async () => {
     const cur = (x.labels || {})[b.dataset.lab];
     const v = cur === +b.dataset.v ? null : +b.dataset.v;           // clicking the active one clears it
@@ -676,43 +679,70 @@ async function myProgressView() {
 }
 
 // ------------------------------------------------------------------ account
+const EVENT_TEXT = { login: "Signed in", login_mfa: "Signed in (two-factor)", login_failed: "Failed sign-in", login_failed_burst: "Many failed sign-ins",
+  mfa_failed: "Wrong two-factor code", mfa_locked: "Two-factor locked after wrong codes", mfa_enabled: "Two-factor turned on", mfa_disabled: "Two-factor turned off",
+  password_changed: "Password changed", sessions_revoked: "Other devices signed out", logout: "Signed out", reauth_failed: "Wrong password confirmation",
+  temp_password_expired: "Expired temporary password used" };
+const device = (ua) => { ua = ua || ""; const b = /Edg\//.test(ua) ? "Edge" : /Chrome\//.test(ua) ? "Chrome" : /Firefox\//.test(ua) ? "Firefox" : /Safari\//.test(ua) ? "Safari" : ua ? "Other client" : "Unknown";
+  const o = /Windows/.test(ua) ? "Windows" : /Android/.test(ua) ? "Android" : /iPhone|iPad/.test(ua) ? "iOS" : /Mac OS/.test(ua) ? "macOS" : /Linux/.test(ua) ? "Linux" : ""; return o ? `${b} on ${o}` : b; };
+
 async function settingsView() {
   const u = (state.user = await api("/api/me"));
   renderShell();
+  const [sessions, activity] = await Promise.all([api("/api/me/sessions"), api("/api/me/activity")]);
+  const mfaLocked = u.role === "doctor" && u.mfa_required;
   app.innerHTML = `
   ${pageHead({ title: "Settings", sub: "Your sign-in and security." })}
+  ${u.requirement === "password_change_required" ? `<div class="alert warn" style="margin-bottom:16px">${icon("key")}<div><b>Choose your own password to continue.</b> You signed in with a temporary password.</div></div>` : ""}
+  ${u.requirement === "mfa_setup_required" ? `<div class="alert warn" style="margin-bottom:16px">${icon("shield")}<div><b>Turn on two-factor sign-in to continue.</b> It is compulsory for doctors because your account can open patients' health records.</div></div>` : ""}
   <div class="grid g2">
     <section class="panel"><div class="panel-head"><h2>Password</h2></div><form id="pw"><div class="panel-body">
-      ${u.must_change_pw ? `<div class="alert warn" style="margin-bottom:8px">${icon("key", "sm")}<span>You are using a temporary password. Please choose your own.</span></div>` : ""}
       <label style="margin-top:0">Current password</label><input type="password" name="old_password" required autocomplete="current-password">
-      <label>New password</label><input type="password" name="new_password" minlength="8" required autocomplete="new-password"><div class="help">At least 8 characters.</div></div>
+      <label>New password</label><input type="password" name="new_password" minlength="12" maxlength="128" required autocomplete="new-password">
+      <div class="help">At least 12 characters. A short sentence is easy to remember and hard to guess; avoid common passwords and your username. Other devices are signed out when you change it.</div></div>
       <div class="panel-foot row" style="justify-content:flex-end"><button class="btn">Change password</button></div></form></section>
     <section class="panel"><div class="panel-head"><h2>Two-factor sign-in</h2>${u.mfa_enabled ? '<span class="badge good"><span class="dot good"></span>On</span>' : '<span class="badge warn">Off</span>'}</div><div class="panel-body">
-      <p class="small" style="margin-top:0">Signing in then also needs a 6-digit code from an authenticator app (Google Authenticator, Microsoft Authenticator, …) on your phone.</p>
-      <div id="mfabox">${u.mfa_enabled ? `<form id="mfaoff"><label>Code to turn it off</label><div class="row" style="flex-wrap:nowrap"><input name="code" inputmode="numeric" maxlength="6" required placeholder="6-digit code"><button class="btn secondary">Turn off</button></div></form>`
+      <p class="small" style="margin-top:0">Signing in then also needs a 6-digit code from an authenticator app (Google Authenticator, Microsoft Authenticator, …) on your phone. Each code works once.</p>
+      <div id="mfabox">${u.mfa_enabled
+        ? (mfaLocked ? `<p class="small muted">${icon("lock", "sm")} Compulsory for doctors. To move it to a new phone, set it up again below.</p><button class="btn secondary" id="mfaon">${icon("refresh", "sm")}Set up on a new phone</button>`
+          : `<form id="mfaoff"><label>Password</label><input type="password" name="password" required autocomplete="current-password"><label>Current code</label><div class="row" style="flex-wrap:nowrap"><input name="code" inputmode="numeric" maxlength="6" required placeholder="6-digit code"><button class="btn secondary">Turn off</button></div></form>`)
         : `<button class="btn" id="mfaon">${icon("shield", "sm")}Set up two-factor sign-in</button>`}</div></div></section>
+    <section class="panel"><div class="panel-head"><h2>Signed-in devices</h2>${sessions.length > 1 ? '<button class="btn small secondary" id="others">Sign out other devices</button>' : ""}</div>
+      <div class="list">${sessions.map((x) => `<div class="list-item">${icon(x.current ? "check-circle" : "user")}<div class="grow"><div class="title">${esc(device(x.device))}${x.current ? ' <span class="badge good">this device</span>' : ""}</div><div class="meta">${esc(x.ip || "")} · signed in ${fmtDate(x.created)} · last active ${fmtDate(x.last_seen)}</div></div></div>`).join("")}</div></section>
+    <section class="panel"><div class="panel-head"><h2>Recent security activity</h2><span class="hint">tell your doctor or admin about anything you don't recognise</span></div>
+      ${activity.length ? `<div class="table-wrap"><table><tbody>${activity.slice(0, 10).map((e) => `<tr><td class="muted" style="white-space:nowrap">${fmtDate(e.at)}</td><td>${/failed|locked|expired/.test(e.event) ? '<span class="dot bad"></span> ' : ""}${esc(EVENT_TEXT[e.event] || e.event)}</td><td class="small muted">${esc(e.ip || "")} · ${esc(device(e.device))}</td></tr>`).join("")}</tbody></table></div>` : empty("No activity yet", "", { ic: "shield" })}</section>
     <section class="panel"><div class="panel-head"><h2>Profile</h2></div><div class="panel-body"><div class="row" style="gap:14px">${avatar(u.full_name, "lg")}<div><b>${esc(u.full_name)}</b><div class="small muted">@${esc(u.username)} · ${u.role === "doctor" ? "Doctor" : "Patient"}</div></div></div></div></section>
   </div>`;
   $("#pw").onsubmit = async (e) => {
     e.preventDefault();
-    try { await api("/api/me/password", { method: "POST", body: Object.fromEntries(new FormData(e.target)) }); toast("Password changed"); state.user.must_change_pw = false; location.hash = "#/"; }
-    catch (ex) { toast(ex.message); }
+    try {
+      const r = await api("/api/me/password", { method: "POST", body: Object.fromEntries(new FormData(e.target)) });
+      toast(r.other_sessions_signed_out ? `Password changed - ${r.other_sessions_signed_out} other device(s) signed out` : "Password changed");
+      state.user = await api("/api/me"); location.hash = state.user.requirement ? "#/settings" : "#/";
+      if (state.user.requirement) settingsView();
+    } catch (ex) { toast(ex.message, 5000); }
   };
-  if ($("#mfaon")) $("#mfaon").onclick = async () => {
-    const r = await api("/api/me/mfa/setup", { method: "POST" });
-    $("#mfabox").innerHTML = `<div class="row" style="align-items:flex-start;gap:16px;flex-wrap:nowrap"><img src="data:image/png;base64,${r.qr_png_b64}" alt="QR code for the authenticator app" width="150" height="150" style="border:1px solid var(--border);border-radius:8px">
-      <div><p class="small" style="margin-top:0"><b>1.</b> Scan the code with your authenticator app, or enter the key <span class="code">${esc(r.secret)}</span>.</p>
-      <form id="mfaen"><label><b>2.</b> Enter the 6-digit code it shows</label><div class="row" style="flex-wrap:nowrap"><input name="code" inputmode="numeric" maxlength="6" required><button class="btn">Turn on</button></div></form></div></div>`;
-    $("#mfaen").onsubmit = async (e) => {
-      e.preventDefault();
-      try { await api("/api/me/mfa/enable", { method: "POST", body: Object.fromEntries(new FormData(e.target)) }); toast("Two-factor sign-in is on"); settingsView(); }
-      catch (ex) { toast(ex.message); }
+  if ($("#others")) $("#others").onclick = async () => { const r = await api("/api/me/sessions/revoke_others", { method: "POST" }); toast(`${r.signed_out} other device(s) signed out`); settingsView(); };
+  if ($("#mfaon")) $("#mfaon").onclick = () => {
+    $("#mfabox").innerHTML = `<form id="mfapw"><label style="margin-top:0">Confirm your password to continue</label><div class="row" style="flex-wrap:nowrap"><input type="password" name="password" required autocomplete="current-password"><button class="btn">Continue</button></div></form>`;
+    $("#mfapw").onsubmit = async (ev) => {
+      ev.preventDefault();
+      let r;
+      try { r = await api("/api/me/mfa/setup", { method: "POST", body: Object.fromEntries(new FormData(ev.target)) }); } catch (ex) { toast(ex.message, 5000); return; }
+      $("#mfabox").innerHTML = `<div class="row" style="align-items:flex-start;gap:16px;flex-wrap:nowrap"><img src="data:image/png;base64,${r.qr_png_b64}" alt="QR code for the authenticator app" width="150" height="150" style="border:1px solid var(--border);border-radius:8px">
+        <div><p class="small" style="margin-top:0"><b>1.</b> Scan the code with your authenticator app, or enter the key <span class="code">${esc(r.secret)}</span>.</p>
+        <form id="mfaen"><label><b>2.</b> Enter the 6-digit code it shows</label><div class="row" style="flex-wrap:nowrap"><input name="code" inputmode="numeric" maxlength="6" required><button class="btn">Turn on</button></div></form></div></div>`;
+      $("#mfaen").onsubmit = async (e) => {
+        e.preventDefault();
+        try { await api("/api/me/mfa/enable", { method: "POST", body: Object.fromEntries(new FormData(e.target)) }); toast("Two-factor sign-in is on"); state.user = await api("/api/me"); location.hash = "#/"; }
+        catch (ex) { toast(ex.message, 5000); }
+      };
     };
   };
   if ($("#mfaoff")) $("#mfaoff").onsubmit = async (e) => {
     e.preventDefault();
     try { await api("/api/me/mfa/disable", { method: "POST", body: Object.fromEntries(new FormData(e.target)) }); toast("Two-factor sign-in is off"); settingsView(); }
-    catch (ex) { toast(ex.message); }
+    catch (ex) { toast(ex.message, 5000); }
   };
 }
 

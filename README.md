@@ -23,6 +23,31 @@ To use a **phone or tablet** on the same Wi-Fi (browsers only allow the camera o
 
 and open the `https://<computer-ip>:8443` address it prints (accept the one-time certificate warning).
 
+`run_app.ps1` runs the **local demo** (development mode). Starting the server by hand needs
+`$env:REHABNET_ENV="development"` first; without it the server runs in **production mode** (compulsory two-factor
+for doctors, keys from the environment, HTTPS) - see [docs/OPERATIONS.md](docs/OPERATIONS.md).
+After the security update, patients signing in with a temporary password are asked to choose their own first
+(at least 12 characters).
+
+## Security
+
+A penetration test found 20 issues (6 high); all are fixed and re-tested - see
+[docs/security_audit.md](docs/security_audit.md). Summary of the protections:
+* **Sign-in:** bcrypt passwords with a policy (12+ characters, no common ones); throttled per address, per account,
+  and per address+account (no lock-out by strangers); identical answers and timing for unknown users.
+* **Two-factor:** single-use codes, a lock after 5 wrong codes, setup and turn-off need the password; compulsory for
+  doctors in production.
+* **Sessions:** server-side and revocable; an HttpOnly, SameSite cookie with CSRF protection; idle and absolute
+  timeouts; signing out, a password change or reset ends the other sessions.
+* **Temporary passwords:** ~74 bits, expire after 72 h, must be changed before anything else.
+* **Web:** Content-Security-Policy, HSTS + HTTPS redirect, no API docs in production, report text escaped.
+* **Denial of service:** request size limits; per-IP and per-user rate limits; live sessions capped (origin, 2 at a
+  time, 200 messages/s, 30 min, validated frames).
+* **Recovery:** keys from the environment, rotation (`tools/rotate_key.py`), encrypted verified backups
+  (`tools/backup.py`, `tools/restore.py`).
+* **Monitoring:** an audit log with address and device; `security.log` for alerts; users see their devices and
+  recent security activity.
+
 ## What it does
 
 | Who | Feature |

@@ -1,20 +1,32 @@
 // Shared helpers: API calls, escaping, small UI pieces, and SVG charts.
 
-export const state = { token: sessionStorage.getItem("rn_token") || "", user: null, exercises: [] };
+// The sign-in lives in an HttpOnly cookie set by the server: page scripts never see the login token
+// (docs/security_audit.md M-3). Every request carries the X-Requested-With header the server requires (CSRF).
+export const state = { user: null, exercises: [] };
+const REQUIREMENTS = new Set(["password_change_required", "mfa_setup_required"]);
 
 export async function api(path, opts = {}) {
-  const headers = { "Content-Type": "application/json", ...(opts.headers || {}) };
-  if (state.token) headers.Authorization = "Bearer " + state.token;
-  const res = await fetch(path, { ...opts, headers, body: opts.body && typeof opts.body !== "string" ? JSON.stringify(opts.body) : opts.body });
-  if (res.status === 401 && !path.startsWith("/api/auth")) { logout(); throw new Error("Please log in again"); }
+  const headers = { "Content-Type": "application/json", "X-Requested-With": "RehabNet", ...(opts.headers || {}) };
+  const res = await fetch(path, { ...opts, headers, credentials: "same-origin", body: opts.body && typeof opts.body !== "string" ? JSON.stringify(opts.body) : opts.body });
   const ct = res.headers.get("content-type") || "";
   const data = ct.includes("json") ? await res.json() : await res.blob();
-  if (!res.ok) throw new Error((data && data.detail && (typeof data.detail === "string" ? data.detail : data.detail[0]?.msg)) || "Something went wrong");
+  if (res.status === 401 && !path.startsWith("/api/auth") && path !== "/api/me") { state.user = null; location.hash = "#/login"; throw new Error("Please sign in again"); }
+  if (res.status === 403 && data?.detail && REQUIREMENTS.has(data.detail.code)) {
+    if (state.user) state.user.requirement = data.detail.code;
+    location.hash = "#/settings";
+    throw new Error(data.detail.message);
+  }
+  if (!res.ok) {
+    const d = data && data.detail;
+    throw new Error((typeof d === "string" ? d : d?.message || d?.[0]?.msg) || "Something went wrong");
+  }
   return data;
 }
 
-export function setToken(t) { state.token = t; if (t) sessionStorage.setItem("rn_token", t); else sessionStorage.removeItem("rn_token"); }
-export function logout() { setToken(""); state.user = null; location.hash = "#/login"; }
+export async function logout() {
+  try { await api("/api/auth/logout", { method: "POST" }); } catch { /* already signed out */ }
+  state.user = null; location.hash = "#/login";
+}
 
 export const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 export const $ = (sel, el = document) => el.querySelector(sel);

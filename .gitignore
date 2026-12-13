@@ -8,6 +8,10 @@ app/data/*.pem
 app/data/DEMO_ACCOUNTS.md
 # models built from doctors' recordings (personal data; rebuilt from the encrypted recordings)
 app/data/custom/
+# security log and backups (personal data / encrypted copies of it)
+app/data/security.log
+app/data/backups/
+*.rnbak
 # large data (re-downloadable, see README)
 data/rehab24_6/
 data/mp_rehab24/

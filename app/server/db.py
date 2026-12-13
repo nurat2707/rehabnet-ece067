@@ -8,7 +8,8 @@ from __future__ import annotations
 import datetime as dt
 import os
 
-from sqlalchemy import (Boolean, DateTime, Float, ForeignKey, Integer, LargeBinary, String, Text, create_engine)
+from sqlalchemy import (Boolean, DateTime, Float, ForeignKey, Integer, LargeBinary, String, Text, create_engine, inspect,
+                        text)
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship, sessionmaker
 
 from .config import DATA_DIR, DB_URL
@@ -43,6 +44,12 @@ class User(Base):
     created: Mapped[dt.datetime] = mapped_column(DateTime, default=now)
     failed_logins: Mapped[int] = mapped_column(Integer, default=0)
     locked_until: Mapped[dt.datetime | None] = mapped_column(DateTime, nullable=True)
+    # security (audit fixes, docs/security_audit.md)
+    temp_pw_expires: Mapped[dt.datetime | None] = mapped_column(DateTime, nullable=True)   # temporary password expiry
+    totp_pending: Mapped[str | None] = mapped_column(String(64), nullable=True)            # secret being set up
+    totp_last_step: Mapped[int] = mapped_column(Integer, default=0)                         # last code used (no replay)
+    mfa_failed: Mapped[int] = mapped_column(Integer, default=0)                             # wrong codes in a row
+    mfa_locked_until: Mapped[dt.datetime | None] = mapped_column(DateTime, nullable=True)
 
     assignments = relationship("Assignment", back_populates="patient", foreign_keys="Assignment.patient_id")
 
@@ -145,6 +152,19 @@ class RepLabel(Base):
     created: Mapped[dt.datetime] = mapped_column(DateTime, default=now)
 
 
+class AuthSession(Base):
+    """A sign-in on one device. The login token names it; signing out, a password change or reset revokes it."""
+    __tablename__ = "auth_sessions"
+    id: Mapped[str] = mapped_column(String(64), primary_key=True)          # random, in the token as 'sid'
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    created: Mapped[dt.datetime] = mapped_column(DateTime, default=now)
+    last_seen: Mapped[dt.datetime] = mapped_column(DateTime, default=now)
+    expires: Mapped[dt.datetime] = mapped_column(DateTime)
+    revoked: Mapped[bool] = mapped_column(Boolean, default=False)
+    ip: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    user_agent: Mapped[str | None] = mapped_column(String(200), nullable=True)
+
+
 class AuditLog(Base):
     __tablename__ = "audit"
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
@@ -152,7 +172,30 @@ class AuditLog(Base):
     user_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
     action: Mapped[str] = mapped_column(String(60))
     detail: Mapped[str] = mapped_column(Text, default="")
+    ip: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    user_agent: Mapped[str | None] = mapped_column(String(200), nullable=True)
+
+
+def _migrate():
+    """Add columns introduced after a database was created (SQLite / PostgreSQL): new nullable columns or ones with a
+    simple default. Tables that are new are made by create_all."""
+    insp = inspect(engine)
+    with engine.begin() as con:
+        for table in Base.metadata.sorted_tables:
+            if not insp.has_table(table.name):
+                continue
+            have = {c["name"] for c in insp.get_columns(table.name)}
+            for col in table.columns:
+                if col.name in have:
+                    continue
+                typ = col.type.compile(engine.dialect)
+                default = col.default.arg if col.default is not None and not callable(col.default.arg) else None
+                if isinstance(default, bool):
+                    default = "1" if default else "0"
+                sql = f'ALTER TABLE {table.name} ADD COLUMN {col.name} {typ}' + (f" DEFAULT {default}" if default is not None else "")
+                con.execute(text(sql))
 
 
 def init_db():
     Base.metadata.create_all(engine)
+    _migrate()

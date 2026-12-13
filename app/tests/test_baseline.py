@@ -13,7 +13,7 @@ import pytest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, ROOT)
-from app.tests.test_api import client, login, make_doctor  # noqa: E402  (same throw-away database)
+from app.tests.test_api import activate_patient, client, login, make_doctor  # noqa: E402  (same throw-away database)
 
 SQUAT = os.path.join(ROOT, "data", "mp_rehab24", "full_every3", "Ex6", "PM_008_c17.npz")
 SEG = os.path.join(ROOT, "data", "rehab24_6", "Segmentation.csv")
@@ -118,7 +118,7 @@ def test_baseline_api_review_set_and_clear():
     r = client.post("/api/patients", json=dict(full_name="Baseline Patient", username="blpat"), headers=doc).json()
     pid, pw = r["patient"]["id"], r["temporary_password"]
     aid = client.post(f"/api/patients/{pid}/assignments", json=dict(exercise="squat", sets=1, reps=5), headers=doc).json()["id"]
-    tok = client.post("/api/auth/login", json=dict(username="blpat", password=pw)).json()["token"]
+    _, tok = activate_patient("blpat", pw)
 
     def run_ws():
         with client.websocket_connect("/ws/session") as ws:

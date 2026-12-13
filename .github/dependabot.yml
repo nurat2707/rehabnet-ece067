@@ -1,0 +1,12 @@
+# Weekly pull requests for outdated / vulnerable Python packages and GitHub Actions (docs/security_audit.md L-4)
+version: 2
+updates:
+  - package-ecosystem: pip
+    directory: "/"
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+  - package-ecosystem: docker
+    directory: "/"
+    schedule:
+      interval: weekly

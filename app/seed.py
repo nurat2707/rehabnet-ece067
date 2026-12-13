@@ -13,6 +13,10 @@ import numpy as np
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
+if os.environ.get("REHABNET_ENV", "production").lower() != "development":
+    # demo accounts must never exist on a hosted server (docs/security_audit.md H-5)
+    sys.exit("seed.py creates DEMO accounts and only runs with REHABNET_ENV=development (the local demo). "
+             "For a real doctor account use: python -P tools/create_doctor.py")
 from app.server import security as sec  # noqa: E402
 from app.server.config import DATA_DIR  # noqa: E402
 from app.server.db import Assignment, SessionLocal, User, init_db  # noqa: E402
