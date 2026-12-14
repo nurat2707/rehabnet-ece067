@@ -62,6 +62,15 @@ def test_record_analyse_build_publish(setup):
     an = r.json()["analysis"]
     assert an["n_found"] == 8 and an["ok"], an["gates"]
     assert any("knee" in t or "hip" in t for t in an["main_text"])
+    # recording time of every graph sample and repetition, on the same clock as the frames (= the doctor's video)
+    t = an["trace_t"]
+    sent = frames("PM_022", 1, 8)
+    assert len(t) == len(an["trace"]) and t == sorted(t) and sent[0][0] <= t[0] and t[-1] <= sent[-1][0]
+    assert all(t[r["start"]] == r["t_start"] < r["t_end"] for r in an["reps"])
+    # one recording per exercise: an extra camera view is refused (it only made the form check more lenient)
+    again = client.post(f"/api/custom_exercises/{cid}/recordings", headers=doc,
+                        json=dict(kind="correct", n_reps=8, view="front", frames=sent))
+    assert again.status_code == 400 and "already has its recording" in again.text
     b = client.post(f"/api/custom_exercises/{cid}/build", headers=doc)
     assert b.status_code == 200, b.text
     rep = b.json()["report"]

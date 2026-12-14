@@ -87,8 +87,9 @@ personal baseline, side detection, progress, reports and assignments work unchan
   figure drawn from the doctor's recorded landmarks.
 * The doctor states: name, instructions, body region, number of repetitions, one side or both (auto-detected,
   can be overridden), and records facing the camera or at 45 deg. A video file can replace the webcam.
-* Optional extra recordings: another camera view (more robust references) and "typical mistake" demonstrations
-  with the correction text the patient should hear.
+* Optional extra recordings: "typical mistake" demonstrations with the correction text the patient should hear.
+  (An extra camera view was offered at first; pooling it into the references made the form check more lenient
+  without judging better, so it was removed - README, "Does a second camera view help?".)
 
 ### 3.3 Analysis and gates (server, `rehabnet/core/custom.py`)
 1. Landmarks -> the live engine's own signal pipeline (resampling, One-Euro smoothing, angles, posture signals).

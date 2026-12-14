@@ -188,9 +188,11 @@ Besides the six built-in exercises, a doctor can **create an exercise by perform
    camera position.
 2. **Record it:** do about 8 slow, correct repetitions. A video file can replace the webcam. As for patients, only
    body landmarks leave the browser, never video.
-3. **Review it:** the system finds the repetitions and shows what it counts on (e.g. "right knee + left knee"). Untick
-   any repetition that should not be a reference.
-4. **Optional extra recordings:** another camera angle, or a "typical mistake" with the correction the patient
+3. **Review it:** the system finds the repetitions and shows what it counts on (e.g. "right knee + left knee"). A graph
+   of the movement shades each repetition, synced to your video: click a repetition to watch it, or play all the
+   ticked ones. The video stays in your browser tab (a webcam recording can be saved to your computer and reopened
+   later). Untick any repetition that should not be a reference.
+4. **Optional extra recordings:** a "typical mistake" with the correction the patient
    should hear.
 5. **Build:** your own recording is replayed through the live system as a self-check (repetitions counted, scored
    as good, mistakes recognised).
@@ -241,6 +243,30 @@ as the built-in ones. What is different:
 * **Recorded mistakes:** a demonstrated forward lean gave 41 % of the caught leaning repetitions your own wording.
   It gave the wrong wording to 6 % of correct repetitions, and to 26 % in squats, where leaning forward is part of
   the movement.
+
+### Does a second camera view help? (`scripts/m10_multiview_eval.py`)
+
+REHAB24-6 filmed each session from the front and from the side at the same time. The doctor's front recording alone
+was compared with front + side (what the former "Add a camera view" option did: all repetitions pooled), and with the side recording
+used only for patients filmed side-on ("matched"). 42 doctors, everyone else as patients through the live engine:
+
+| Patients from all angles | Front only | Front + side (pooled) | Matched to the patient's angle |
+|---|---|---|---|
+| AUC, correct vs incorrect (physiotherapist labels) | 0.659 | 0.660 | 0.661 |
+| Correct repetitions called good | 75.6 % | 87.1 % | 76.6 % |
+| Incorrect repetitions corrected | 38.1 % | 27.5 % | 40.2 % |
+| Repetitions found, as recorded / live combination | 90.9 / 82.7 % | 91.3 / 83.2 % | 91.7 / 84.0 % |
+| ... patients filmed side-on | 87.9 / 77.6 % | 88.9 / 79.0 % | 89.8 / 80.7 % |
+| Precision of the count | 89.3 % | 88.8 % | 88.3 % |
+
+* **Judging form does not improve** (AUC differences of 0.001-0.002; better for about half the doctors, p > 0.7).
+* **Pooling only makes the form check more lenient:** the doctor's repetitions look more varied across two angles, so
+  the tolerances widen. It catches 11 points fewer incorrect repetitions; "Lenient" strictness has the same effect.
+* **Counting gains a little for side-on patients** (+1-2.4 points, p < 0.01), at a small cost in precision. Asking
+  patients to face the camera or turn 45° gains more (side-on 87.9 % vs front 93.1 %).
+* The front recording's counter could not cut 5 of 47 side recordings into repetitions.
+* **Decision:** the "Add a camera view" option was removed; an exercise has one recording (front or 45°). Extra
+  views recorded before are shown as "not used" and left out when the exercise is rebuilt.
 
 ## Milestones
 

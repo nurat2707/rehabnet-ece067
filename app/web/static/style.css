@@ -389,3 +389,29 @@ th.r, td.r { text-align: right; }
 /* small confirmation dialogs (sign out) */
 .modal.modal-sm { width: min(420px, 100%); }
 .confirm-icon { width: 40px; height: 40px; flex: none; border-radius: 50%; display: grid; place-items: center; background: var(--bad-bg); color: var(--bad); }
+
+/* reviewing a recording: graph of the counting signal with the repetitions, synced to the video */
+.rv-media { position: relative; background: #0b1220; border-radius: var(--r); overflow: hidden; display: flex; justify-content: center; }
+.rv-media video { display: block; max-width: 100%; max-height: 360px; }
+.rv-media video.mirror { transform: scaleX(-1); }
+.rv-now { position: absolute; left: 10px; bottom: 10px; background: rgba(15, 23, 42, .78); color: #fff; border: 0; font-variant-numeric: tabular-nums; }
+.rv-now:empty { display: none; }
+.rv-chart .rv-rep rect { fill: var(--good-bg); stroke: var(--good-border); stroke-width: 1; transition: fill .15s; }
+.rv-chart .rv-rep text { font-size: 10.5px; font-weight: 600; text-anchor: middle; fill: var(--good); }
+.rv-chart .rv-rep.odd rect { fill: var(--bad-bg); stroke: var(--bad-border); }
+.rv-chart .rv-rep.odd text { fill: var(--bad); }
+.rv-chart .rv-rep.off rect { fill: var(--surface-3); stroke: var(--border); stroke-dasharray: 3 3; }
+.rv-chart .rv-rep.off text { fill: var(--muted); }
+.rv-chart .rv-rep.cur rect { fill: var(--accent-100); stroke: var(--accent); stroke-width: 1.5; }
+.rv-chart .rv-rep:hover rect { stroke: var(--accent); }
+.rv-line { fill: none; stroke: var(--text); stroke-width: 1.5; stroke-linejoin: round; pointer-events: none; }
+.rv-axis { stroke: var(--border-strong); stroke-width: 1; }
+.rv-tick { font-size: 10px; fill: var(--muted); text-anchor: middle; }
+.rv-head { stroke: var(--accent); stroke-width: 2; pointer-events: none; }
+.rv-bar { gap: .5rem; flex-wrap: wrap; align-items: center; }
+.rv-reps { display: flex; flex-wrap: wrap; gap: 6px; }
+.rv-chip { display: inline-flex; align-items: center; gap: 6px; padding: 3px 8px 3px 10px; border: 1px solid var(--border); border-radius: 999px; background: var(--surface); }
+.rv-chip.cur { border-color: var(--accent); background: var(--accent-50); }
+.rv-go { display: inline-flex; align-items: center; gap: 4px; background: none; border: 0; padding: 2px; font: inherit; font-size: 13px; color: var(--text); cursor: pointer; border-radius: 6px; }
+.rv-go:hover { color: var(--accent); }
+.rv-go:focus-visible { outline: 2px solid var(--accent-ring); }

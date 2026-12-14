@@ -2,7 +2,9 @@
 
 Flow (doctor): create a draft (name, instructions, body region, one side or both, camera view) -> record the
 exercise in the browser (only landmarks are uploaded, as for patients) -> review the repetitions found (untick any)
--> optionally add another camera view or "typical mistake" recordings with the correction the patient should hear
+-> optionally add "typical mistake" recordings with the correction the patient should hear. One correct recording per
+exercise: a second camera view pooled into the references only made the form check more lenient
+(scripts/m10_multiview_eval.py), so extra views are no longer accepted, and any left from before are ignored
 -> build (models + self-check: the doctor's own recording replayed through the live engine) -> test live -> publish.
 Published exercises can be prescribed like the built-in ones. Learning stage: the doctor labels repetitions of
 patients' sessions correct / incorrect; with enough labels the supervised v2 model is trained for the exercise.
@@ -28,7 +30,7 @@ from . import security as sec
 from .config import CUSTOM_DIR
 from .db import Assignment, CustomExercise, CustomRecording, RepLabel, User, now
 from .db import Session as ExSession
-from .engine import LiveSession, forget_custom, signals_from_frames
+from .engine import LiveSession, forget_custom, signals_and_times, signals_from_frames
 from .ratelimit import limiter
 
 router = APIRouter()
@@ -158,7 +160,7 @@ def _provisional(cx, an, C) -> tuple[Exercise, object, dict]:
 
 
 def analyse_recording(s, cx: CustomExercise, frames, kind: str, n_stated: int) -> dict:
-    S = signals_from_frames(frames)
+    S, times = signals_and_times(frames)
     if len(S) < 30:
         raise HTTPException(400, "The recording is too short or no person was seen - record again with your whole body in view.")
     prim = _primary(s, cx)
@@ -183,6 +185,10 @@ def analyse_recording(s, cx: CustomExercise, frames, kind: str, n_stated: int) -
                   trace=np.round(x, 1).tolist(), main=ex.count_angle, primary=False)
     an["main_text"] = [cc.part_name(resolve(a, "r") if cx.sided else a, cx.sided) for a in an["main"]]
     an["reps"] = _rep_json(an["reps"])
+    # recording time of each graph sample and repetition, to play the repetitions in the doctor's video
+    an["trace_t"] = times
+    for r in an["reps"]:
+        r["t_start"], r["t_end"] = times[r["start"]], times[min(r["end"], len(times) - 1)]
     an["seconds"] = round((frames[-1][0] - frames[0][0]) / 1000.0, 1) if frames else 0
     for k in ("weights", "center"):
         an.pop(k, None)
@@ -210,16 +216,13 @@ def build(s, cx: CustomExercise) -> dict:
     from rehabnet.core.reps import LIVE_TAU, thresholds_from_reps
     th = thresholds_from_reps([count_series(ex, R, "r") for R in segs], tau=LIVE_TAU)
     ckw = dict(floor=cc.COUNT_FLOOR, floor_frac=cc.COUNT_FLOOR_FRAC)
-    mistakes, n_extra = [], 0
+    mistakes = []
     for r in recs:
-        if r.id == prim.id:
+        if r.kind == "correct":       # the main recording only (older extra camera views are ignored)
             continue
         C, reps = _segment(signals_from_frames(unpack_frames(r.data_enc)), ex, th, cx.side, ckw)
         sel = [C[reps[i]["start"]: reps[i]["end"] + 1] for i in _included(r, reps)]
-        if r.kind == "correct":
-            segs += sel
-            n_extra += len(sel)
-        elif sel:
+        if sel:
             mistakes.append((sel, r.text or "Watch your form - compare with the demonstration."))
     models = cc.build_models(ex, segs, mistakes, strictness=cx.strictness)
     learned = _load_learned(cx.key)
@@ -232,7 +235,7 @@ def build(s, cx: CustomExercise) -> dict:
     cx.definition = json.dumps(definition_of(ex))
     cx.updated = now()
     report = self_check(cx, prim, an0, recs, models)
-    report.update(n_reps=len(segs), n_extra=n_extra, n_mistakes=len(mistakes),
+    report.update(n_reps=len(segs), n_mistakes=len(mistakes),
                   mistakes_kept=len(getattr(models["quality"], "checks", models["quality"]).mistakes),
                   joints=dict(main=[cx_part(cx, a) for a in ex.count_angle], moving=[cx_part(cx, a) for a in ex.key_angles if a != "trunk_lean"],
                               still=[cx_part(cx, a) for a in ex.stability_angles]),
@@ -442,6 +445,8 @@ def install(app):
             raise HTTPException(400, "Archived exercises cannot be changed")
         if s.query(CustomRecording).filter(CustomRecording.exercise_id == cx.id).count() >= MAX_RECORDINGS:
             raise HTTPException(400, f"At most {MAX_RECORDINGS} recordings per exercise - delete one first")
+        if body.kind == "correct" and _primary(s, cx) is not None:
+            raise HTTPException(400, "This exercise already has its recording - delete it first to record it again")
         if body.kind == "correct" and body.n_reps < 1:
             raise HTTPException(400, "Say how many repetitions you did")
         if body.kind == "mistake" and not body.text.strip():

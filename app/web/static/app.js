@@ -2,7 +2,7 @@
 import { $, api, avatar, bar, barChart, delta, drawer, empty, esc, fmtDate, icon, kpi, lineChart, logout, modal, pageHead, ring,
   scoreBand, scoreColor, scorePill, sideText, sparkline, state, toast, FACTOR } from "./ui.js";
 import { liveView } from "./live.js";
-import { figure, recordView } from "./record.js";
+import { figure, localVideos, recordView } from "./record.js";
 
 const app = $("#app");
 const COLORS = ["#0d7a71", "#155eef", "#b54708", "#7a5af8", "#c11574", "#027a48"];
@@ -542,27 +542,142 @@ async function customRecordView(cid, kind) {
   recordView(app, { cx, kind, stepper: kind === "correct" ? stepper(1, [0]) : "", onDone: (r) => { toast(r.analysis.ok ? "Recording analysed" : "Recording analysed - please check it"); location.hash = `#/custom/${cid}`; } });
 }
 
-function traceChart(an) {
-  // counting signal with the repetitions found (shaded) - lets the doctor see what was counted
-  const x = an.trace || [];
+// ---- reviewing a recording: the counting signal with the repetitions found (shaded), synced to the doctor's video.
+// The video exists only in this browser tab (record.js keeps it in memory); without it the graph still works.
+const repTimes = (an) => {
+  const x = an.trace || [], t = an.trace_t?.length === x.length ? an.trace_t : x.map((_, i) => i * 100);
+  return { x, t, reps: an.reps.map((r) => ({ ...r, ts: r.t_start ?? t[r.start] ?? 0, te: r.t_end ?? t[Math.min(r.end, t.length - 1)] ?? 0 })) };
+};
+const mmss = (ms) => { const s = Math.max(0, ms / 1000); return `${Math.floor(s / 60)}:${(s % 60).toFixed(1).padStart(4, "0")}`; };
+
+function traceChart(an, inc) {
+  const { x, t, reps } = repTimes(an);
   if (!x.length) return "";
-  const W = 720, H = 120, lo = Math.min(...x), hi = Math.max(...x), sy = (v) => 16 + (1 - (v - lo) / (hi - lo || 1)) * (H - 24), sx = (i) => (i / (x.length - 1)) * W;
-  const bands = an.reps.map((r) => `<rect x="${sx(r.start)}" y="0" width="${Math.max(2, sx(r.end) - sx(r.start))}" height="${H}" rx="3" fill="${r.outlier ? "#fef3f2" : "#eaf6f4"}"/><text x="${(sx(r.start) + sx(r.end)) / 2}" y="11" font-size="10.5" font-weight="600" text-anchor="middle" fill="${r.outlier ? "#b42318" : "#0d7a71"}">${r.i + 1}</text>`).join("");
-  return `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Movement over time with the repetitions found">${bands}<polyline fill="none" stroke="#101828" stroke-width="1.5" stroke-linejoin="round" points="${x.map((v, i) => `${sx(i)},${sy(v)}`).join(" ")}"/></svg>`;
+  const W = 720, H = 150, top = 18, bot = 22, T0 = t[0], T1 = t[t.length - 1] || 1;
+  const lo = Math.min(...x), hi = Math.max(...x);
+  const sx = (ms) => ((ms - T0) / (T1 - T0 || 1)) * W, sy = (v) => top + (1 - (v - lo) / (hi - lo || 1)) * (H - top - bot - 4);
+  const step = (T1 - T0) > 60000 ? 10000 : 5000;
+  const ticks = [];
+  for (let m = Math.ceil(T0 / step) * step; m <= T1; m += step) if (sx(m) > 12 && sx(m) < W - 12) ticks.push(`<line x1="${sx(m)}" x2="${sx(m)}" y1="${H - bot}" y2="${H - bot + 4}" class="rv-axis"/><text x="${sx(m)}" y="${H - 6}" class="rv-tick">${m / 1000}s</text>`);
+  // a line broken where the person was out of view (time gap), so nothing is drawn that was not measured
+  const pts = [];
+  x.forEach((v, i) => { if (i && t[i] - t[i - 1] > 400) pts.push(null); pts.push(`${sx(t[i]).toFixed(1)},${sy(v).toFixed(1)}`); });
+  const lines = pts.join(" ").split(" null ").map((p) => `<polyline class="rv-line" points="${p.replace(/null ?/g, "")}"/>`).join("");
+  const bands = reps.map((r) => `<g class="rv-rep ${inc.includes(r.i) ? "" : "off"} ${r.outlier ? "odd" : ""}" data-rep="${r.i}">
+      <rect x="${sx(r.ts)}" y="0" width="${Math.max(3, sx(r.te) - sx(r.ts))}" height="${H - bot}" rx="4"/>
+      <text x="${(sx(r.ts) + sx(r.te)) / 2}" y="12">${r.i + 1}</text></g>`).join("");
+  return `<svg class="chart rv-chart" viewBox="0 0 ${W} ${H}" data-t0="${T0}" data-t1="${T1}" data-w="${W}" role="img"
+      aria-label="Movement over time with the ${reps.length} repetitions found; click to play that moment">${bands}
+    <line x1="0" x2="${W}" y1="${H - bot}" y2="${H - bot}" class="rv-axis"/>${ticks.join("")}${lines}
+    <line class="rv-head hide" x1="0" x2="0" y1="0" y2="${H - bot}"/></svg>`;
 }
 
 function recordingCard(cx, r, idx) {
   const an = r.analysis || { reps: [], gates: [] };
   const inc = r.included || an.reps.filter((x) => !x.outlier).map((x) => x.i);
-  const title = r.kind === "mistake" ? `Typical mistake` : idx === 0 ? "Main recording" : "Additional camera view";
+  const { reps } = repTimes(an);
+  const title = r.kind === "mistake" ? `Typical mistake` : idx === 0 ? "Main recording" : "Extra camera view - not used";
   return `<section class="panel mt"><div class="panel-head"><div><h3 style="margin:0">${title}</h3>${r.kind === "mistake" ? `<div class="small muted">“${esc(r.text)}”</div>` : ""}</div>
     <div class="row">${an.ok ? '<span class="badge good">' + icon("check", "sm") + "Usable</span>" : '<span class="badge warn">' + icon("alert", "sm") + "Check</span>"}<button class="btn small ghost" data-delrec="${r.id}" aria-label="Delete recording">${icon("trash", "sm")}</button></div></div>
-    <div class="panel-body">
+    <div class="panel-body rv" data-rid="${r.id}">
     <div class="row small" style="gap:1.2rem"><span><span class="muted">Found</span> <b class="num">${an.n_found}</b>${r.n_stated ? ` <span class="muted">of ${r.n_stated} stated</span>` : ""}</span><span><span class="muted">Length</span> <b class="num">${an.seconds || "?"} s</b></span>${an.main_text ? `<span><span class="muted">Counted on</span> <b>${esc(an.main_text.join(" + "))}</b></span>` : ""}</div>
     ${an.gates.map((g) => `<div class="alert ${g.ok ? "info" : "warn"} mt-s">${icon(g.ok ? "info" : "alert", "sm")}<span>${esc(g.text)}</span></div>`).join("")}
-    <div class="mt">${traceChart(an)}</div>
-    <div class="row mt-s" style="gap:.4rem 1.1rem">${an.reps.map((x) => `<label class="check small" style="white-space:nowrap"><input type="checkbox" data-inc="${r.id}" value="${x.i}" ${inc.includes(x.i) ? "checked" : ""}> #${x.i + 1} <span class="muted num">${x.duration} s</span>${x.outlier ? ' <span class="badge bad">differs</span>' : ""}</label>`).join("")}</div>
-    <p class="xs muted" style="margin-bottom:0">Untick any repetition that should not be a reference (e.g. a slip). Changes apply when you rebuild.</p></div></section>`;
+    <div class="rv-media mt hide"><video playsinline muted preload="auto"></video><span class="rv-now badge"></span></div>
+    <div class="mt">${traceChart(an, inc)}</div>
+    <div class="row rv-bar mt-s">
+      <button class="btn small secondary rv-play" disabled>${icon("play", "sm")}<span>Play</span></button>
+      <button class="btn small ghost rv-all" disabled>Play the repetitions</button>
+      <div class="seg rv-speed" aria-label="Playback speed"><button data-v="0.5">0.5×</button><button data-v="1" class="on">1×</button><button data-v="2">2×</button></div>
+      <span class="grow"></span>
+      <span class="xs muted rv-src"></span>
+      <label class="btn small ghost rv-open" style="margin:0">${icon("upload", "sm")}<span>Open the video</span><input type="file" accept="video/*" class="hide"></label>
+      <a class="btn small ghost rv-save hide" download>${icon("download", "sm")}Save the video</a>
+    </div>
+    <div class="rv-reps mt-s">${reps.map((x) => `<div class="rv-chip ${x.outlier ? "odd" : ""}" data-rep="${x.i}">
+        <label class="check small"><input type="checkbox" data-inc="${r.id}" value="${x.i}" ${inc.includes(x.i) ? "checked" : ""} aria-label="Use repetition ${x.i + 1} as a reference"></label>
+        <button class="rv-go" data-rep="${x.i}" title="Play repetition ${x.i + 1}">${icon("play", "sm")}<b>#${x.i + 1}</b> <span class="muted num">${x.duration} s</span></button>
+        ${x.outlier ? '<span class="badge bad">differs</span>' : ""}</div>`).join("")}</div>
+    <p class="xs muted" style="margin-bottom:0">Click a shaded repetition (or its ▶) to watch it. Untick any repetition that should not be a reference, e.g. a slip. Changes apply when you rebuild.</p></div></section>`;
+}
+
+function wireReview(box, r) {
+  const an = r.analysis;
+  if (!an?.reps) return;
+  const { reps } = repTimes(an);
+  const svg = box.querySelector(".rv-chart"), head = box.querySelector(".rv-head"), media = box.querySelector(".rv-media");
+  const v = media.querySelector("video"), now = box.querySelector(".rv-now");
+  const play = box.querySelector(".rv-play"), all = box.querySelector(".rv-all"), src = box.querySelector(".rv-src"), save = box.querySelector(".rv-save");
+  if (!svg) return;
+  const T0 = +svg.dataset.t0, T1 = +svg.dataset.t1, W = +svg.dataset.w;
+  let queue = [], stopAt = null, raf = 0;
+  const setHead = (ms) => {
+    const xx = Math.max(0, Math.min(W, ((ms - T0) / (T1 - T0 || 1)) * W));
+    head.setAttribute("x1", xx); head.setAttribute("x2", xx); head.classList.remove("hide");
+    const cur = reps.find((p) => ms >= p.ts && ms <= p.te);
+    box.querySelectorAll("[data-rep]").forEach((el) => el.classList.toggle("cur", !!cur && +el.dataset.rep === cur.i));
+    now.textContent = `${mmss(ms)}${cur ? ` · repetition ${cur.i + 1}` : ""}`;
+  };
+  const update = () => {
+    const ms = v.currentTime * 1000;
+    setHead(ms);
+    if (stopAt != null && ms >= stopAt) {
+      const next = queue.shift();
+      if (next) { v.currentTime = next.ts / 1000; stopAt = next.te; }
+      else { v.pause(); stopAt = null; }
+    }
+  };
+  const tick = () => { update(); if (!v.paused) raf = requestAnimationFrame(tick); };
+  v.addEventListener("timeupdate", update);       // also when animation frames are throttled (background tab)
+  const hasVideo = () => !media.classList.contains("hide") && v.readyState >= 1;
+  const seek = (ms) => { setHead(ms); if (hasVideo()) v.currentTime = Math.max(0, ms / 1000); };
+  const playRange = (list) => {
+    if (!list.length) return;
+    const [first, ...rest] = list;
+    seek(first.ts);
+    if (!hasVideo()) return;
+    queue = rest; stopAt = first.te;
+    v.play();
+  };
+  const msAt = (ev) => { const b = svg.getBoundingClientRect(); return T0 + ((ev.clientX - b.left) / b.width) * (T1 - T0); };
+  svg.style.cursor = "pointer";
+  svg.addEventListener("click", (ev) => {
+    const g = ev.target.closest(".rv-rep");
+    if (g) playRange([reps[+g.dataset.rep]]);
+    else { stopAt = null; queue = []; seek(msAt(ev)); }
+  });
+  box.querySelectorAll(".rv-go").forEach((b) => (b.onclick = () => playRange([reps[+b.dataset.rep]])));
+  box.querySelectorAll("[data-inc]").forEach((c) => c.addEventListener("change", () => svg.querySelector(`.rv-rep[data-rep="${c.value}"]`)?.classList.toggle("off", !c.checked)));
+  play.onclick = () => { if (v.paused) { stopAt = null; queue = []; v.play(); } else v.pause(); };
+  all.onclick = () => playRange(reps.filter((p) => box.querySelector(`[data-inc][value="${p.i}"]`)?.checked));
+  box.querySelectorAll(".rv-speed [data-v]").forEach((b) => (b.onclick = () => {
+    v.playbackRate = +b.dataset.v;
+    box.querySelectorAll(".rv-speed [data-v]").forEach((x) => x.classList.toggle("on", x === b));
+  }));
+  v.onplay = () => { play.querySelector("span").textContent = "Pause"; cancelAnimationFrame(raf); raf = requestAnimationFrame(tick); };
+  v.onpause = () => { play.querySelector("span").textContent = "Play"; cancelAnimationFrame(raf); setHead(v.currentTime * 1000); };
+  v.onseeked = () => { if (v.paused) setHead(v.currentTime * 1000); };
+
+  const attach = (entry) => {
+    v.src = entry.url;
+    v.classList.toggle("mirror", !!entry.mirror);
+    media.classList.remove("hide");
+    play.disabled = all.disabled = false;
+    // a camera recording made in the browser has no duration until it has been scanned once
+    v.onloadedmetadata = () => { if (v.duration === Infinity) { v.currentTime = 1e9; v.ontimeupdate = () => { v.ontimeupdate = null; v.currentTime = 0; }; } };
+    src.textContent = entry.saved ? "" : "Video kept only in this browser tab - never uploaded.";
+    if (!entry.saved) { save.href = entry.url; save.download = `recording-${r.id}.${(entry.type || "").includes("mp4") ? "mp4" : "webm"}`; save.classList.remove("hide"); }
+    box.querySelector(".rv-open span").textContent = "Open another video";
+  };
+  const known = localVideos.get(r.id);
+  if (known) attach(known);
+  else src.textContent = "No video in this tab (only landmarks are stored). Open the video file to watch the repetitions.";
+  box.querySelector(".rv-open input").onchange = (e) => {
+    const f = e.target.files[0];
+    if (!f) return;
+    const entry = { url: URL.createObjectURL(f), mirror: false, saved: true };
+    localVideos.set(r.id, entry);
+    attach(entry);
+  };
 }
 
 async function customView(cid) {
@@ -583,9 +698,9 @@ async function customView(cid) {
   <div class="split">
     <div>
       <section class="panel"><div class="panel-head"><h2>Recordings</h2><div class="row">
-        <a class="btn small ${correct.length ? "secondary" : ""}" href="#/custom/${cid}/record/correct">${icon("record", "sm")}${correct.length ? "Add a camera view" : "Record the exercise"}</a>
+        ${correct.length ? "" : `<a class="btn small" href="#/custom/${cid}/record/correct">${icon("record", "sm")}Record the exercise</a>`}
         ${correct.length ? `<a class="btn small secondary" href="#/custom/${cid}/record/mistake">${icon("flag", "sm")}Record a typical mistake</a>` : ""}</div></div>
-        ${recs.length ? `<div class="panel-body small muted" style="padding-top:14px;padding-bottom:14px">A second recording from another angle makes the reference more robust. A recorded mistake lets the system tell the patient your correction in your words.</div>`
+        ${recs.length ? `<div class="panel-body small muted" style="padding-top:14px;padding-bottom:14px">A recorded mistake lets the system tell the patient your correction in your words. To record the exercise again, delete the main recording first.</div>`
           : empty("No recording yet", "Record yourself doing the exercise to build it.", { ic: "record", action: `<a class="btn" href="#/custom/${cid}/record/correct">Record the exercise</a>` })}</section>
       ${recs.map((r) => recordingCard(cx, r, correct.indexOf(r))).join("")}
     </div>
@@ -595,7 +710,7 @@ async function customView(cid) {
           <div class="list-item"><div class="grow"><div class="title">Your recording counted</div><div class="meta">${rep.counted} of ${rep.stated} repetitions</div></div>${yes(rep.count_ok)}</div>
           <div class="list-item"><div class="grow"><div class="title">Your repetitions scored as good</div><div class="meta">${rep.own_good} of ${rep.counted} · average ${rep.own_mean_score ?? "–"}</div></div>${yes(rep.own_good >= Math.ceil(rep.counted * 0.7))}</div>
           ${(rep.mistakes || []).map((m) => `<div class="list-item"><div class="grow"><div class="title">Mistake recognised</div><div class="meta">“${esc(m.text)}” · ${m.flagged} of ${m.reps} flagged${m.with_text ? `, ${m.with_text} with your words` : ""}</div></div>${yes(m.flagged >= Math.ceil(m.reps * 0.6))}</div>`).join("")}
-          <div class="list-item"><dl class="kv small" style="margin:0"><dt>Main movement</dt><dd>${esc((rep.joints?.main || []).join(" + "))}</dd><dt>Moving joints</dt><dd>${esc((rep.joints?.moving || []).join(", "))}</dd><dt>Should stay still</dt><dd>${esc((rep.joints?.still || []).join(", "))}</dd><dt>References</dt><dd>${rep.n_reps} repetitions${rep.n_extra ? ` (${rep.n_extra} from extra views)` : ""}</dd>${rep.learned ? "<dt>Form check</dt><dd>trained on your judgements</dd>" : ""}</dl></div>
+          <div class="list-item"><dl class="kv small" style="margin:0"><dt>Main movement</dt><dd>${esc((rep.joints?.main || []).join(" + "))}</dd><dt>Moving joints</dt><dd>${esc((rep.joints?.moving || []).join(", "))}</dd><dt>Should stay still</dt><dd>${esc((rep.joints?.still || []).join(", "))}</dd><dt>References</dt><dd>${rep.n_reps} repetitions</dd>${rep.learned ? "<dt>Form check</dt><dd>trained on your judgements</dd>" : ""}</dl></div>
         </div>` : `<div class="panel-body small muted">Builds the counter, the references and the form checks from your recordings, then replays your own recording through the live system as a check.</div>`}</section>
       ${cx.built ? `<section class="panel"><div class="panel-head"><h2>Demonstration</h2><span class="hint">what patients see</span></div><div class="ex-media" id="fig" style="border-radius:0 0 12px 12px"></div></section>` : ""}
       <section class="panel"><div class="panel-head"><h2>Settings</h2></div><div class="panel-body">
@@ -611,6 +726,7 @@ async function customView(cid) {
     </aside>
   </div>`;
   if (cx.built) figure($("#fig"), `/api/custom_exercises/${cid}/demo`, { height: 220 });
+  recs.forEach((r) => { const box = app.querySelector(`.rv[data-rid="${r.id}"]`); if (box) wireReview(box, r); });
   const reload = () => customView(cid);
   const act = (id, fn) => { const el = $(id); if (el) el.onclick = async () => { el.disabled = true; try { await fn(); } catch (e) { toast(e.message, 5000); } el.disabled = false; }; };
   act("#build", async () => { toast("Building and checking - this takes a few seconds…", 6000); await api(`/api/custom_exercises/${cid}/build`, { method: "POST" }); toast("Built and checked"); reload(); });

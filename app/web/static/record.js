@@ -4,6 +4,23 @@
 import { api, esc, icon, pageHead, toast } from "./ui.js";
 import { cameraView, detect, draw, framing, loadPose, poseInfo } from "./pose.js";
 
+// Videos of the doctor's recordings, kept only in this browser tab (never uploaded) for the review screen:
+// recording id -> { url, mirror, saved }. The landmark times are on the same clock as the video (0 = start).
+export const localVideos = new Map();
+
+function startVideoRecorder(stream) {
+  if (!window.MediaRecorder) return null;
+  const type = ["video/webm;codecs=vp9", "video/webm;codecs=vp8", "video/webm", "video/mp4"].find((t) => MediaRecorder.isTypeSupported(t));
+  try {
+    const rec = new MediaRecorder(stream, { ...(type ? { mimeType: type } : {}), videoBitsPerSecond: 1_500_000 });
+    const chunks = [];
+    rec.ondataavailable = (e) => e.data.size && chunks.push(e.data);
+    rec.done = new Promise((ok) => (rec.onstop = () => ok(new Blob(chunks, { type: rec.mimeType || "video/webm" }))));
+    rec.start(1000);
+    return rec;
+  } catch { return null; }
+}
+
 const EDGES = [[11, 12], [11, 13], [13, 15], [12, 14], [14, 16], [11, 23], [12, 24], [23, 24], [23, 25], [25, 27], [24, 26], [26, 28], [27, 31], [28, 32], [0, 11], [0, 12]];
 
 // Animated stick figure of a typical repetition from the doctor's recording (front projection of the 3-D landmarks).
@@ -72,6 +89,7 @@ export function recordView(root, { cx, kind, planned = 8, onDone, stepper = "" }
   const $ = (s) => root.querySelector(s);
   const vid = $("#vid"), cv = $("#cv"), ctx = cv.getContext("2d"), msg = $("#msg");
   let stream = null, frames = [], recording = false, source = "camera", t0 = 0, n = 0, okFrames = 0, last = 0, lastMsg = 0, fpsT = 0, fpsN = 0, fps = 0;
+  let videoRec = null, fileUrl = null;
   const show = (t, ms = 3500) => { msg.textContent = t; msg.classList.remove("hide"); clearTimeout(msg._h); if (ms) msg._h = setTimeout(() => msg.classList.add("hide"), ms); };
   const world = (res) => res ? res.world.map((p) => [+p.x.toFixed(4), +p.y.toFixed(4), +p.z.toFixed(4)]) : null;
   const clock = (ms) => { const s = Math.floor(ms / 1000); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; };
@@ -86,7 +104,7 @@ export function recordView(root, { cx, kind, planned = 8, onDone, stepper = "" }
         vid.srcObject = stream; vid.classList.add("mirror"); cv.classList.add("mirror");
         await loadPose("full"); await vid.play();
       } else {
-        vid.src = URL.createObjectURL(file);
+        vid.src = fileUrl = URL.createObjectURL(file);
         await new Promise((ok, bad) => { vid.onloadeddata = ok; vid.onerror = () => bad(new Error("unsupported video")); });
         await loadPose("full");
       }
@@ -142,12 +160,16 @@ export function recordView(root, { cx, kind, planned = 8, onDone, stepper = "" }
     for (const k of [3, 2, 1]) { show(String(k), 0); await new Promise((r) => setTimeout(r, 900)); }
     show(mistake ? "Recording - show the mistake now." : "Recording - go!", 2000);
     frames = []; n = 0; okFrames = 0; t0 = performance.now(); last = 0; recording = true;
+    videoRec = startVideoRecorder(stream);          // same clock as the landmarks: video time 0 = t0
     $("#stop").classList.remove("hide");
   }
 
   async function finish() {
     recording = false;
     $("#stop").classList.add("hide");
+    let video = null;
+    if (videoRec && videoRec.state !== "inactive") { videoRec.stop(); video = await videoRec.done; }
+    videoRec = null;
     if (stream) stream.getTracks().forEach((t) => t.stop());
     stream = null;
     const nreps = +$("#nreps").value, text = mistake ? $("#mtext").value.trim() : "";
@@ -157,6 +179,8 @@ export function recordView(root, { cx, kind, planned = 8, onDone, stepper = "" }
     show("Analysing your repetitions…", 0);
     try {
       const r = await api(`/api/custom_exercises/${cx.id}/recordings`, { method: "POST", body: { kind, n_reps: nreps, text, view: cx.view, frames } });
+      if (video?.size) localVideos.set(r.id, { url: URL.createObjectURL(video), mirror: true, saved: false, type: video.type });
+      else if (fileUrl) localVideos.set(r.id, { url: fileUrl, mirror: false, saved: true });
       onDone(r);
     } catch (e) { show(e.message, 0); $("#go").classList.remove("hide"); }
   }
@@ -165,5 +189,9 @@ export function recordView(root, { cx, kind, planned = 8, onDone, stepper = "" }
   $("#file").onchange = (e) => e.target.files[0] && open("file", e.target.files[0]);
   $("#go").onclick = () => (source === "camera" ? countdown() : ($("#go").classList.add("hide"), analyseVideo()));
   $("#stop").onclick = finish;
-  window.addEventListener("hashchange", () => { recording = false; if (stream) stream.getTracks().forEach((t) => t.stop()); }, { once: true });
+  window.addEventListener("hashchange", () => {
+    recording = false;
+    if (videoRec && videoRec.state !== "inactive") videoRec.stop();
+    if (stream) stream.getTracks().forEach((t) => t.stop());
+  }, { once: true });
 }

@@ -121,6 +121,7 @@ def signal_row(filt: OneEuro, w: np.ndarray) -> np.ndarray:
 class SignalRecorder(FrameResampler):
     """Records the 10 Hz signal rows of a stream of poses without counting or scoring (doctor's recording)."""
     rows: list = field(default_factory=list)
+    times: list = field(default_factory=list)            # time (ms, recording clock) of each 10 Hz row
     _next_t: float | None = None
     _prev_w: np.ndarray | None = None
     _prev_t: float = 0.0
@@ -133,6 +134,7 @@ class SignalRecorder(FrameResampler):
 
     def _sample(self, w):
         self.rows.append(signal_row(self._filter, w))
+        self.times.append(self._next_t - 1000.0 / RATE)  # add_frame advanced _next_t just before this call
         return []
 
     def signals(self) -> np.ndarray:
@@ -141,10 +143,16 @@ class SignalRecorder(FrameResampler):
 
 def signals_from_frames(frames) -> np.ndarray:
     """[(t_ms, world | None)] -> (T, SIGNAL_NAMES) at 10 Hz, exactly as the live engine measures it."""
+    return signals_and_times(frames)[0]
+
+
+def signals_and_times(frames) -> tuple[np.ndarray, list[int]]:
+    """As signals_from_frames, plus the recording time (ms) of every row - gaps (person out of view) are skipped,
+    so row i is not simply i * 100 ms. Used to line the doctor's video up with the counting signal."""
     rec = SignalRecorder()
     for t, w in frames:
         rec.add_frame(float(t), w)
-    return rec.signals()
+    return rec.signals(), [int(round(t)) for t in rec.times]
 
 
 @dataclass
