@@ -110,6 +110,67 @@ class FrameResampler:
         return events
 
 
+# ---- which body landmarks a signal needs (MediaPipe indices, left / right) - to pause counting while they are not seen
+_LM = dict(shoulder=(11, 12), elbow=(13, 14), wrist=(15, 16), hip=(23, 24), knee=(25, 26), ankle=(27, 28),
+           heel=(29, 30), foot=(31, 32))
+_TRUNK = {11, 12, 23, 24}
+_PARTS = {  # signal (without its side) -> the joints it is measured from
+    "elbow": ("shoulder", "elbow", "wrist"), "shoulder": ("hip", "shoulder", "elbow"), "hip": ("shoulder", "hip", "knee"),
+    "knee": ("hip", "knee", "ankle"), "wrist_out": ("shoulder", "elbow", "wrist"), "wrist_fwd": ("shoulder", "elbow", "wrist"),
+    "wrist_up": ("shoulder", "elbow", "wrist"), "elbow_out": ("shoulder", "elbow"), "elbow_fwd": ("shoulder", "elbow"),
+    "elbow_up": ("shoulder", "elbow"), "arm_plane": ("shoulder", "elbow", "wrist"), "knee_out": ("hip", "knee"),
+    "knee_fwd": ("hip", "knee"), "ankle_out": ("knee", "ankle"), "ankle_fwd": ("knee", "ankle"),
+    "knee_over_toe": ("knee", "ankle", "foot"), "heel_lift": ("ankle", "heel", "foot"), "foot_up": ("ankle", "foot"),
+}
+
+
+def landmarks_needed(name: str) -> set[int]:
+    """MediaPipe landmarks a joint angle / posture signal (side resolved, e.g. 'l_knee', 'hip_abd_r') is measured from."""
+    if name in ("trunk_lean", "trunk_fwd", "trunk_side", "pelvis_tilt", "shoulder_tilt"):
+        return set(_TRUNK)
+    if name == "head_fwd":
+        return {0, 11, 12}
+    if name == "thigh_spread":
+        return {23, 24, 25, 26}
+    if name == "knee_width_ratio":
+        return {23, 24, 25, 26, 27, 28}
+    if name.startswith("hip_abd_"):
+        return {23, 24, _LM["knee"][name.endswith("_r")]}
+    if name[:2] in ("l_", "r_") and name[2:] in _PARTS:
+        k = name[0] == "r"
+        return {_LM[p][k] for p in _PARTS[name[2:]]}
+    return set(_TRUNK)
+
+
+def visible_enough(vis, need: set[int]) -> bool:
+    """vis: 33 scores from the browser (MediaPipe visibility, 0 when the landmark is outside the picture).
+    Every needed landmark must be in the picture and, on average, clearly seen. MediaPipe still 'guesses' joints
+    outside the picture (e.g. the legs of someone sitting close to a laptop): those guesses wobble, and the counter
+    would count the wobble as repetitions."""
+    s = [vis[i] for i in need]
+    return min(s) > 0.0 and float(np.mean(s)) >= 0.5
+
+
+def part_text(need: set[int]) -> str:
+    legs, arms = bool(need & {25, 26, 27, 28, 29, 30, 31, 32}), bool(need & {13, 14, 15, 16})
+    return "legs" if legs and not arms else "arms" if arms and not legs else "whole body" if legs else "upper body"
+
+
+# ---- half repetitions: much smaller than the patient's own recent full repetitions (scripts/m11_half_rep_eval.py)
+HALF_REP_FRACTION = 0.6     # < 60 % of the usual movement is a half repetition (results/m11/half_rep_summary.csv)
+HALF_REP_FRACTION_BY = {"leg_abduction": 0.5}   # people vary their leg lift more from one repetition to the next
+
+
+def half_rep_fraction(exercise: str) -> float:
+    return HALF_REP_FRACTION_BY.get(exercise, HALF_REP_FRACTION)
+
+
+HALF_REP_MIN_PREV = 3       # the patient's usual movement is known after 3 full repetitions
+BIGGER = {"arm_abduction": "Raise your arm higher", "leg_abduction": "Lift your leg further out to the side",
+          "squat": "Squat deeper", "lunge": "Sink lower into the lunge",
+          "pushup_table": "Bend your elbows more to bring your chest closer", "arm_vw": "Pull your elbows further down into the W"}
+
+
 def signal_row(filt: OneEuro, w: np.ndarray) -> np.ndarray:
     """One 10 Hz pose -> joint angles + body-frame posture signals (SIGNAL_NAMES order)."""
     sm = filt(w)
@@ -174,6 +235,9 @@ class LiveSession(FrameResampler):
     _prev_w: np.ndarray | None = None                     # last received pose and its time (for interpolation)
     _prev_t: float = 0.0
     max_gap_ms: float = 1500.0                            # fill gaps up to this long by interpolation
+    hidden_frames: int = 0                                # frames skipped: the counted joints were not in the picture
+    full_roms: list = field(default_factory=list)         # movement size of this session's full repetitions
+    _hidden_msg_t: float = -1e12
 
     def __post_init__(self):
         ex = get_exercise(self.exercise)
@@ -195,6 +259,25 @@ class LiveSession(FrameResampler):
         self._t0 = time.time()
 
     # -------------------------------------------------------------- input: add_frame (FrameResampler) -> _sample
+    def _needed(self) -> list[set[int]]:
+        """Landmark sets that must be visible to count (either side when the exercising side is not known yet)."""
+        ex = get_exercise(self.exercise)
+        sides = ("l", "r") if self.auto_side else (self.side,)
+        return [set().union(*(landmarks_needed(resolve(a, sd)) for a in ex.count_angle)) for sd in sides]
+
+    def add_frame(self, t_ms: float, world: list | None, vis: list | None = None) -> list[dict]:
+        """As FrameResampler.add_frame. vis (optional, 33 scores): while the joints this exercise is counted on are
+        not in the picture the frame is skipped - nothing is counted or scored - and the patient is told why."""
+        if world is not None and vis is not None:
+            need = self._needed()
+            if not any(visible_enough(vis, n) for n in need):
+                self.hidden_frames += 1
+                if t_ms - self._hidden_msg_t >= 3000:
+                    self._hidden_msg_t = t_ms
+                    return [dict(type="not_visible", part=part_text(need[0]))]
+                return []
+        return super().add_frame(t_ms, world)
+
     def _sample(self, w: np.ndarray) -> list[dict]:
         row = signal_row(self._filter, w)
         self.angles.append(row)
@@ -241,6 +324,22 @@ class LiveSession(FrameResampler):
         self.model = reference(self.exercise, side)["model"]
         return [dict(type="side", side=side)]
 
+    def _smaller_than_usual(self, a: int, b: int):
+        """A repetition much smaller than the patient's own recent full repetitions (a half repetition). The general
+        score cannot tell: people's normal range differs too much (scripts/m11_half_rep_eval.py), and the v2 model
+        even rated half repetitions higher than full ones. Returns (rom, usual) if too small, else None; remembers
+        the size of full repetitions (the last 8 not flagged) as the patient's usual movement."""
+        x = np.asarray(self.count_signal[a: b + 1], float)
+        x = x[np.isfinite(x)]
+        if len(x) < 3:
+            return None
+        rom = float(np.percentile(x, 95) - np.percentile(x, 5))
+        usual = float(np.median(self.full_roms[-8:])) if len(self.full_roms) >= HALF_REP_MIN_PREV else None
+        if usual and rom < half_rep_fraction(self.exercise) * usual:
+            return rom, usual
+        self.full_roms.append(rom)
+        return None
+
     def _score(self, rep) -> dict:
         A = np.array(self.angles)
         a, b = trim_rep(np.asarray(self.count_signal, float), rep, self.counter.th)
@@ -265,6 +364,12 @@ class LiveSession(FrameResampler):
                 tip = None if skip else next((m for m in msgs if m["code"] == "rom"), None)
                 msgs = [dict(tip, severity=0, text=tip["text"] if tip["text"].startswith("Good form") else
                              "Good form. Next time: " + tip["text"][0].lower() + tip["text"][1:])] if tip else                     [dict(code="good", severity=0, text="Good repetition - keep it up!")]
+        small = self._smaller_than_usual(a, b)
+        if small is not None:
+            rom, usual = small
+            score = min(score, 59.0 * rom / (half_rep_fraction(self.exercise) * usual))
+            text = f"{BIGGER.get(self.exercise, 'Make the movement as big as in your other repetitions')} - this one moved {rom:.0f}\u00b0, your others about {usual:.0f}\u00b0."
+            msgs = [dict(code="half_rep", severity=2, text=text)] + [m for m in msgs if m.get("severity", 0) > 0 and m["text"] != text][:1]
         f = out["factors"]
         self.segments.append(np.round(seg, 3).tolist())   # joint angles + posture signals (baseline, Milestone 9)
         sub = dict(out["sub"])

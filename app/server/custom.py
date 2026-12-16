@@ -351,7 +351,8 @@ def cx_json(s, cx, detail=False):
     d = dict(id=cx.id, key=cx.key, name=cx.name, instructions=cx.instructions, region=cx.region, sided=cx.sided,
              side=cx.side, view=cx.view, status=cx.status, shared=cx.shared, strictness=cx.strictness,
              built=cx.definition is not None, created=cx.created.isoformat() + "Z", updated=cx.updated.isoformat() + "Z",
-             assignments=n_asg, report=json.loads(cx.report) if cx.report else None)
+             assignments=n_asg, report=json.loads(cx.report) if cx.report else None,
+             sessions=s.query(ExSession).filter(ExSession.exercise == cx.key).count())
     if detail:
         recs = s.query(CustomRecording).filter(CustomRecording.exercise_id == cx.id).order_by(CustomRecording.id).all()
         d["recordings"] = [dict(id=r.id, kind=r.kind, text=r.text, n_stated=r.n_stated, view=r.view,
@@ -538,9 +539,10 @@ def install(app):
     @router.delete("/api/custom_exercises/{cid}")
     def delete(cid: int, d: User = Depends(doctor_only), s=Depends(db)):
         cx = _own(s, cid, d)
-        used = s.query(Assignment).filter(Assignment.exercise == cx.key).count() + s.query(ExSession).filter(ExSession.exercise == cx.key).count()
-        if used:
-            raise HTTPException(400, "This exercise has been prescribed or used - archive it instead")
+        # patients' sessions with it must stay readable: then archive instead. Prescriptions alone are removed with it.
+        if s.query(ExSession).filter(ExSession.exercise == cx.key).count():
+            raise HTTPException(400, "Patients have done sessions with this exercise - archive it instead, so their history stays readable")
+        n_asg = s.query(Assignment).filter(Assignment.exercise == cx.key).delete()
         s.query(CustomRecording).filter(CustomRecording.exercise_id == cx.id).delete()
         for p in (models_path(cx.key), _learned_path(cx.key)):
             if os.path.exists(p):
@@ -549,6 +551,8 @@ def install(app):
         forget_custom(cx.key)
         s.delete(cx)
         s.commit()
+        from .main import audit
+        audit(s, d.id, "custom_exercise_deleted", f"{cx.key}:{n_asg} prescriptions removed")
         return dict(ok=True)
 
     @router.get("/api/custom_exercises/{cid}/demo")

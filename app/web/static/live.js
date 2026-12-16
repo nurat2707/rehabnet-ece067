@@ -1,11 +1,17 @@
 // Live exercise session: camera (or a video file) -> MediaPipe in the browser -> landmarks to the server over a
 // WebSocket -> repetition count, score and feedback back from the server.
-import { api, esc, icon, pageHead, scoreBg, scoreColor, scorePill, sideText, state, toast, FACTOR } from "./ui.js";
-import { brightness, cameraView, detect, draw, framing, loadPose, poseInfo, poseModel, PART_JOINTS } from "./pose.js";
+import { api, askConfirm, esc, icon, pageHead, scoreBg, scoreColor, scorePill, sideText, state, toast, FACTOR } from "./ui.js";
+import { brightness, cameraView, detect, draw, framing, loadPose, poseInfo, poseModel, visibility, PART_JOINTS } from "./pose.js";
+
+// one pose for the server: world landmarks (metres) + how well each landmark is seen (see pose.js visibility)
+const frameMsg = (t, res, view) => JSON.stringify({ type: "frame", t, view,
+  w: res ? res.world.map((p) => [+p.x.toFixed(4), +p.y.toFixed(4), +p.z.toFixed(4)]) : null, v: res ? visibility(res.img) : null });
 
 const VIEW_OK = { "45°": ["45°", "front"], front: ["front", "45°"], "front or 45°": ["front", "45°"], "45° or side": ["45°", "side"], "side or 45°": ["side", "45°"] };
 
-export async function liveView(root, { assignment = null, exercise = null, side = null, target = 10, onDone = null }) {
+export async function liveView(root, opts) {
+  const { assignment = null, exercise = null, side = null, target = 10, onDone = null } = opts;
+  const again = () => liveView(root, opts);           // the same exercise from the start (redo)
   const exList = state.exercises.length ? state.exercises : (state.exercises = await api("/api/exercises"));
   const exKey = assignment ? assignment.exercise : exercise;
   const ex = exList.find((e) => e.key === exKey);
@@ -56,6 +62,7 @@ export async function liveView(root, { assignment = null, exercise = null, side 
         <div class="panel-body" id="lastFb" style="color:var(--muted)">Waiting for your first repetition…</div></section>
       <section class="panel"><div class="panel-head"><h3>This session</h3></div><div class="panel-body"><div class="rep-list" id="reps"></div></div></section>
       <button class="btn danger big block hide" id="stop">${icon("check", "sm")}Finish session</button>
+      <button class="btn secondary block hide" id="restart">${icon("refresh", "sm")}Start over</button>
       <div class="xs subtle" id="perf"></div>
     </aside>
   </div>`;
@@ -104,6 +111,7 @@ export async function liveView(root, { assignment = null, exercise = null, side 
     ws.onmessage = (ev) => onEvent(JSON.parse(ev.data));
     ws.onclose = () => { if (!ended) { running = false; showMsg("Connection to the server was lost. Your repetitions so far are saved.", 0); } };
     root.querySelector("#stop").classList.remove("hide");
+    root.querySelector("#restart").classList.remove("hide");
     vid.onended = () => finish();
     if (kind !== "camera") {
       // A video file is analysed frame by frame: pause it while the page is hidden (browsers stop animation
@@ -136,8 +144,12 @@ export async function liveView(root, { assignment = null, exercise = null, side 
     } else if (e.type === "side") {
       showMsg(`Detected your ${sideText(e.side)} side.`, 3000);
       root.querySelector("#sideLbl").textContent = `(${sideText(e.side)} side)`;
+    } else if (e.type === "not_visible") {
+      showMsg(`Counting paused: I can't see your ${e.part}. Move back so the camera sees your ${e.part}.`, 3200);
     } else if (e.type === "no_person") {
       showMsg("I can't see you - step back into the picture.");
+    } else if (e.type === "summary" && e.discarded) {
+      ended = true; stopMedia(); toast("Session discarded - start again when you are ready"); again();
     } else if (e.type === "summary") {
       ended = true; showSummary(e);
     }
@@ -171,7 +183,7 @@ export async function liveView(root, { assignment = null, exercise = null, side 
       const res = detect(vid);
       detectMs = 0.9 * detectMs + 0.1 * (performance.now() - t0); frames++;
       draw(ctx, res?.img, cv.width, cv.height, performance.now() < highlightUntil ? highlight : null);
-      if (ws && ws.readyState === 1) ws.send(JSON.stringify({ type: "frame", t: t * 1000, w: res ? res.world.map((p) => [+p.x.toFixed(4), +p.y.toFixed(4), +p.z.toFixed(4)]) : null, view: res ? cameraView(res.world).view : null }));
+      if (ws && ws.readyState === 1) ws.send(frameMsg(t * 1000, res, res ? cameraView(res.world).view : null));
       if (frames % 15 === 0) root.querySelector("#perf").textContent = `Video ${Math.round(t)} / ${Math.round(vid.duration)} s analysed · pose ${detectMs.toFixed(0)} ms/frame`;
       t += step;
     }
@@ -219,7 +231,7 @@ export async function liveView(root, { assignment = null, exercise = null, side 
             showMsg(`For this exercise, turn so the camera sees you ${ex.view} (now: ${view}).`); lastFramingMsg = performance.now();
           }
         }
-        if (ws && ws.readyState === 1) ws.send(JSON.stringify({ type: "frame", t: now, w: res ? res.world.map((p) => [+p.x.toFixed(4), +p.y.toFixed(4), +p.z.toFixed(4)]) : null, view }));
+        if (ws && ws.readyState === 1) ws.send(frameMsg(now, res, view));
       }
       if (frames % 10 === 0) {
         root.querySelector("#perf").textContent = `Pose: ${detectMs.toFixed(0)} ms/frame (${landmarkerInfo()})` + (source !== "camera" && vid.playbackRate < 1 ? ` · video slowed to ${Math.round(vid.playbackRate * 100)}%` : "");
@@ -271,11 +283,24 @@ export async function liveView(root, { assignment = null, exercise = null, side 
         </div>
         <table class="mt">${Object.entries(f).filter(([, v]) => v != null).map(([k, v]) => `<tr><td style="padding-left:0">${FACTOR[k] || k}</td><td style="width:55%"><div class="progress"><span style="width:${v}%;background:${scoreColor(v)}"></span></div></td><td class="r num" style="padding-right:0">${Math.round(v)}</td></tr>`).join("")}</table>
         ${s.weakest ? `<div class="alert info mt">${icon("flag", "sm")}<span>Focus for next time: <b>${esc(FACTOR[s.weakest] || s.weakest)}</b>.</span></div>` : ""}</div>
-        <div class="panel-foot row" style="justify-content:flex-end"><a class="btn" href="${back}">Done</a></div>`;
+        <div class="panel-foot row" style="justify-content:flex-end;flex-wrap:wrap">
+          ${s.session_id ? `<button class="btn danger-outline" id="delSess">${icon("trash", "sm")}Delete this session</button>` : ""}
+          <span class="grow"></span>
+          <button class="btn secondary" id="redo">${icon("refresh", "sm")}Do it again</button><a class="btn" href="${back}">Done</a></div>`;
       toast("Session saved");
     }
     root.querySelector("#setup").replaceWith(box);
     root.querySelector("#stop").classList.add("hide");
+    root.querySelector("#restart").classList.add("hide");
+    const redo = box.querySelector("#redo");
+    if (redo) redo.onclick = again;
+    const del = box.querySelector("#delSess");
+    if (del) del.onclick = async () => {
+      const ok = await askConfirm({ title: "Delete this session?", text: `Its ${s.reps} repetition${s.reps === 1 ? "" : "s"} will be removed from your history and progress. You can do the exercise again afterwards.`, yes: "Delete session" });
+      if (!ok) return;
+      try { await api(`/api/sessions/${s.session_id}`, { method: "DELETE" }); toast("Session deleted"); again(); }
+      catch (e) { toast(e.message, 6000); }
+    };
     if (onDone) onDone(s);
   }
 
@@ -283,5 +308,12 @@ export async function liveView(root, { assignment = null, exercise = null, side 
   root.querySelector("#file").onchange = (e) => e.target.files[0] && start("file", null, e.target.files[0]);
   root.querySelectorAll("[data-sample]").forEach((b) => (b.onclick = () => start("sample", b.dataset.sample)));
   root.querySelector("#stop").onclick = finish;
+  root.querySelector("#restart").onclick = async () => {
+    const ok = await askConfirm({ title: "Start over?", text: `The ${count} repetition${count === 1 ? "" : "s"} so far will not be saved, and counting starts again from 0.`, yes: "Start over" });
+    if (!ok || ended) return;
+    running = false;
+    if (ws && ws.readyState === 1) ws.send(JSON.stringify({ type: "discard" }));
+    else { ended = true; stopMedia(); again(); }
+  };
   window.addEventListener("hashchange", () => { if (running) finish(); stopMedia(); }, { once: true });
 }

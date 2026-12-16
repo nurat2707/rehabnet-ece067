@@ -30,7 +30,7 @@ from .config import (DATA_DIR, MAX_BODY_BYTES, MAX_UPLOAD_BYTES, SESSION_HOURS, 
                      TEMP_PASSWORD_HOURS, WEB_DIR, WS_MAX_FPS, WS_MAX_FRAMES, WS_MAX_MESSAGE_BYTES, WS_MAX_MINUTES,
                      WS_MAX_PER_USER,
                      production, require_doctor_mfa)
-from .db import Assignment, AuditLog, AuthSession, Baseline, SessionLocal, User, init_db, now  # noqa: E402
+from .db import Assignment, AuditLog, AuthSession, Baseline, RepLabel, SessionLocal, User, init_db, now  # noqa: E402
 from .db import Session as ExSession  # noqa: E402
 from .engine import LiveSession  # noqa: E402
 from .ratelimit import limiter  # noqa: E402
@@ -457,8 +457,9 @@ def samples():
     f = os.path.join(WEB_DIR, "media", "samples", "samples.json")
     if not os.path.exists(f):
         return []
+    # the videos themselves are not in git (large): list only those present, so no demo button leads nowhere
     return [dict(url=f"/media/samples/{x['file']}", exercise=x["exercise"], side=x.get("side"), label=x["label"])
-            for x in json.load(open(f))]
+            for x in json.load(open(f)) if os.path.exists(os.path.join(os.path.dirname(f), x["file"]))]
 
 
 # ------------------------------------------------------------------ doctor: patients and assignments
@@ -622,6 +623,43 @@ def edit_assignment(aid: int, body: AssignPatch, d: User = Depends(doctor_only),
     return assignment_json(a)
 
 
+@app.delete("/api/assignments/{aid}")
+def remove_assignment(aid: int, d: User = Depends(doctor_only), s=Depends(db)):
+    """Remove an exercise from the patient's program. Sessions already done stay in the patient's history."""
+    a = s.get(Assignment, aid)
+    if not a or a.doctor_id != d.id:
+        raise HTTPException(404, "Not found")
+    p = s.get(User, a.patient_id)
+    s.query(ExSession).filter(ExSession.assignment_id == a.id).update({ExSession.assignment_id: None})
+    s.delete(a)
+    s.commit()
+    audit(s, d.id, "assignment_removed", f"{p.username}:{a.exercise}")
+    return dict(ok=True)
+
+
+PATIENT_DELETE_HOURS = 24      # a patient may delete (redo) their own session this long after it; doctors any time
+
+
+@app.delete("/api/sessions/{sid}")
+def delete_session(sid: int, u: User = Depends(current_user), s=Depends(db)):
+    """Delete a session: the patient's own within PATIENT_DELETE_HOURS (to redo a failed one), or any session of a
+    doctor's patient. Logged in the audit log."""
+    x = s.get(ExSession, sid)
+    if not x:
+        raise HTTPException(404, "Not found")
+    owner = s.get(User, x.patient_id)
+    is_doctor = u.role == "doctor" and owner.doctor_id == u.id
+    if not (is_doctor or u.id == x.patient_id):
+        raise HTTPException(404, "Not found")
+    if not is_doctor and (x.ended or x.started) < now() - dt.timedelta(hours=PATIENT_DELETE_HOURS):
+        raise HTTPException(403, f"You can delete a session for {PATIENT_DELETE_HOURS} hours after it - ask your doctor to delete an older one.")
+    s.query(RepLabel).filter(RepLabel.session_id == x.id).delete()
+    s.delete(x)
+    s.commit()
+    audit(s, u.id, "session_deleted", f"{owner.username}:{x.exercise}:{sid}:{x.reps} reps")
+    return dict(ok=True)
+
+
 @app.get("/api/sessions/{sid}")
 def get_session(sid: int, u: User = Depends(current_user), s=Depends(db)):
     x = s.get(ExSession, sid)
@@ -697,6 +735,12 @@ def _origin_ok(ws: WebSocket) -> bool:
     return origin.rstrip("/") in allowed or origin.split("://", 1)[-1].rstrip("/") == host
 
 
+def _vis_ok(v) -> bool:
+    """33 visibility scores, numbers in 0..1."""
+    return isinstance(v, list) and len(v) == 33 and all(
+        isinstance(x, (int, float)) and not isinstance(x, bool) and math.isfinite(x) and 0 <= x <= 1 for x in v)
+
+
 def _frame_ok(w) -> bool:
     """33 landmarks x [x, y, z] in metres, finite and within +-10 m (or None: no person)."""
     if w is None:
@@ -716,7 +760,9 @@ def _frame_ok(w) -> bool:
 async def ws_session(ws: WebSocket):
     """Protocol (JSON text frames). Sign-in: the session cookie, or "token" in the start message (API clients).
     client -> {"type":"start", "assignment_id":.. | "exercise":..,"side":..,"target":.., "source":"camera"|"video"}
-    client -> {"type":"frame","t":ms,"w":[[x,y,z]*33] | null,"view":"front"|...}   (MediaPipe world landmarks)
+    client -> {"type":"frame","t":ms,"w":[[x,y,z]*33] | null,"v":[33 x 0..1] | null,"view":"front"|...}
+              (MediaPipe world landmarks; v = how well each is seen, 0 = outside the picture: counting pauses while
+              the joints the exercise is counted on are not seen)
     client -> {"type":"end"}
     server -> {"type":"ready",...} / {"type":"tick"|"rep_counted"|"rep_scored"|"no_person",...} / {"type":"summary",...}
     Limits: own origin only, messages <= 64 KB, <= WS_MAX_FPS messages/s (faster senders wait), <= WS_MAX_FRAMES frames
@@ -729,6 +775,7 @@ async def ws_session(ws: WebSocket):
     await ws.accept()
     s = SessionLocal()
     live = rec = None
+    discard = False
     uid = None
     views = {}
 
@@ -832,7 +879,10 @@ async def ws_session(ws: WebSocket):
                 v = m.get("view")
                 if isinstance(v, str) and v in _VIEWS:
                     views[v] = views.get(v, 0) + 1
-                evs = live.add_frame(float(t), w)
+                vis = m.get("v")
+                if not _vis_ok(vis):
+                    vis = None
+                evs = live.add_frame(float(t), w, vis)
                 out = [e for e in evs if e["type"] != "tick"]
                 ticks = [e for e in evs if e["type"] == "tick"]
                 if ticks and float(t) - last_tick >= 100:
@@ -842,12 +892,24 @@ async def ws_session(ws: WebSocket):
                     await ws.send_text(json.dumps(e))
             elif m.get("type") == "end":
                 break
+            elif m.get("type") == "discard":          # "Start over": nothing of this session is kept
+                discard = True
+                break
     except (WebSocketDisconnect, ValueError):
         pass
     finally:
         if uid is not None:
             _WS_ACTIVE[uid] = max(0, _WS_ACTIVE.get(uid, 1) - 1)
-        if live is not None and rec is not None:
+        if discard and rec is not None:
+            s.delete(rec)
+            s.commit()
+            audit(s, uid, "session_discarded", f"{rec.exercise}:{len(live.results) if live else 0} reps")
+            try:
+                await ws.send_text(json.dumps(dict(type="summary", session_id=None, reps=0, discarded=True)))
+                await ws.close()
+            except Exception:
+                pass
+        elif live is not None and rec is not None:
             n_before = len(live.results)
             res = live.finish()
             sm = res["summary"]

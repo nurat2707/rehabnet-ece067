@@ -1,5 +1,5 @@
 // RehabNet single-page app: shell, routing, sign-in, doctor portal, patient portal (design: docs/ui_redesign_plan.md).
-import { $, api, avatar, bar, barChart, delta, drawer, empty, esc, fmtDate, icon, kpi, lineChart, logout, modal, pageHead, ring,
+import { $, api, askConfirm, avatar, bar, barChart, delta, drawer, empty, esc, fmtDate, icon, kpi, lineChart, logout, modal, pageHead, ring,
   scoreBand, scoreColor, scorePill, sideText, sparkline, state, toast, FACTOR } from "./ui.js";
 import { liveView } from "./live.js";
 import { figure, localVideos, recordView } from "./record.js";
@@ -327,9 +327,16 @@ function renderAssignments(el, pid, asg) {
     ${asg.map((a) => `<tr><td><b>${esc(a.name)}</b>${a.custom ? ' <span class="badge accent">custom</span>' : ""}</td><td>${sideText(a.side) || '<span class="subtle">both</span>'}</td>
       <td class="num">${a.sets} × ${a.reps}</td><td class="num">${a.per_week}×</td><td class="small muted" style="max-width:260px">${esc(a.notes) || "–"}</td>
       <td>${a.active ? '<span class="badge good"><span class="dot good"></span>Active</span>' : '<span class="badge">Stopped</span>'}</td>
-      <td class="r"><button class="btn small secondary" data-tog="${a.id}" data-act="${a.active}">${a.active ? "Stop" : "Restart"}</button></td></tr>`).join("")}
+      <td class="r"><div class="row" style="justify-content:flex-end;flex-wrap:nowrap"><button class="btn small secondary" data-tog="${a.id}" data-act="${a.active}">${a.active ? "Stop" : "Restart"}</button>
+        <button class="btn small ghost" data-rmasg="${a.id}" data-name="${esc(a.name)}" title="Remove from the program" aria-label="Remove ${esc(a.name)} from the program">${icon("trash", "sm")}</button></div></td></tr>`).join("")}
     </tbody></table></div>` : empty("Nothing prescribed yet", "Build this patient's program from the exercise library or your own recorded exercises.", { ic: "layers", action: '<button class="btn" id="prescribe3">Prescribe exercise</button>' })}</section>`;
   ["#prescribe2", "#prescribe3"].forEach((id) => { const b = $(id, el); if (b) b.onclick = () => $("#prescribe").click(); });
+  el.querySelectorAll("[data-rmasg]").forEach((b) => (b.onclick = async () => {
+    const ok = await askConfirm({ title: `Remove ${b.dataset.name}?`, text: "It disappears from the patient's program. Sessions already done stay in their history. To pause it instead, use Stop.", yes: "Remove" });
+    if (!ok) return;
+    try { await api(`/api/assignments/${b.dataset.rmasg}`, { method: "DELETE" }); toast("Removed from the program"); patientView(pid, "ex"); }
+    catch (e) { toast(e.message, 5000); }
+  }));
   el.querySelectorAll("[data-tog]").forEach((b) => (b.onclick = async () => {
     await api(`/api/assignments/${b.dataset.tog}`, { method: "PATCH", body: { active: b.dataset.act !== "true" } });
     patientView(pid, "ex");
@@ -377,6 +384,17 @@ function renderSessions(el, ss) {
 }
 
 // ------------------------------------------------------------------ session
+// patients may delete their own session for 24 h (to redo it); doctors any session of their patients (server checks)
+const canDelete = (x) => state.user.role === "doctor" || Date.now() - Date.parse(x.ended || x.started) < 24 * 3600e3;
+
+async function deleteSession(x, after) {
+  const doc = state.user.role === "doctor";
+  const ok = await askConfirm({ title: "Delete this session?", text: `${x.reps} repetition${x.reps === 1 ? "" : "s"} of ${x.name} from ${fmtDate(x.started)} will be removed from ${doc ? "the patient's" : "your"} history and progress. This cannot be undone.`, yes: "Delete session" });
+  if (!ok) return false;
+  try { await api(`/api/sessions/${x.id}`, { method: "DELETE" }); toast("Session deleted"); after(); return true; }
+  catch (e) { toast(e.message, 6000); return false; }
+}
+
 async function sessionView(sid) {
   const x = await api(`/api/sessions/${sid}`);
   const d = x.data || {};
@@ -388,7 +406,7 @@ async function sessionView(sid) {
   app.innerHTML = `
   ${pageHead({ crumbs, title: `${esc(x.name)}${x.side ? ` <span class="muted" style="font-weight:500">(${sideText(x.side)})</span>` : ""}`,
     sub: `${fmtDate(x.started)} · ${d.duration_s ? Math.round(d.duration_s) + " s" : ""} · camera ${esc(x.camera_view || "–")}${x.source === "video" ? " · from a video" : ""}`,
-    actions: `<button class="btn secondary" id="backBtn">${icon("chevron-left", "sm")}Back</button>` })}
+    actions: `${canDelete(x) ? `<button class="btn danger-outline" id="delSession">${icon("trash", "sm")}Delete session</button>` : ""}<button class="btn secondary" id="backBtn">${icon("chevron-left", "sm")}Back</button>` })}
   <div class="kpis">
     ${kpi("Repetitions", `${x.reps}<small> / ${x.target_reps}</small>`, { ic: "activity", foot: x.reps >= x.target_reps ? "target reached" : `${x.target_reps - x.reps} short of the target` })}
     ${kpi("Average score", `<span style="color:${scoreColor(x.mean_score ?? 0)}">${x.mean_score == null ? "–" : Math.round(x.mean_score)}</span>`, { ic: "target", foot: bandText[scoreBand(x.mean_score)] })}
@@ -414,6 +432,8 @@ async function sessionView(sid) {
     <div class="row mt" id="blreps" style="gap:.5rem 1.1rem">${reps.map((r) => `<label class="check"><input type="checkbox" value="${r.n}" checked> #${r.n} ${scorePill(r.score)}</label>`).join("")}</div></div>
     <div class="panel-foot row spread"><span class="small muted" id="blnote"></span><button class="btn" id="bl">${icon("check", "sm")}Use ticked repetitions as baseline</button></div></section>` : ""}`;
   $("#backBtn").onclick = () => history.back();
+  const del = $("#delSession");
+  if (del) del.onclick = () => deleteSession(x, () => { location.hash = isDoc ? `#/patient/${x.patient_id}` : "#/progress"; });
   app.querySelectorAll("[data-lab]").forEach((b) => (b.onclick = async () => {
     const cur = (x.labels || {})[b.dataset.lab];
     const v = cur === +b.dataset.v ? null : +b.dataset.v;           // clicking the active one clears it
@@ -717,7 +737,7 @@ async function customView(cid) {
         <label style="margin-top:0">Form-check strictness</label><div class="seg" id="strict">${["lenient", "normal", "strict"].map((k) => `<button data-v="${k}" class="${cx.strictness === k ? "on" : ""}">${k[0].toUpperCase() + k.slice(1)}</button>`).join("")}</div>
         <label class="check mt"><input type="checkbox" id="shared" ${cx.shared ? "checked" : ""}> Share with the other doctors once published</label>
         <div class="divider"></div>
-        <div class="row">${cx.status === "published" ? `<button class="btn small secondary" id="arch">${icon("archive", "sm")}Archive</button>` : ""}${!cx.assignments ? `<button class="btn small danger-outline" id="del">${icon("trash", "sm")}Delete</button>` : ""}</div></div></section>
+        <div class="row">${cx.status === "published" ? `<button class="btn small secondary" id="arch">${icon("archive", "sm")}Archive</button>` : ""}${!cx.sessions ? `<button class="btn small danger-outline" id="del">${icon("trash", "sm")}Delete</button>` : ""}</div></div></section>
       <section class="panel"><div class="panel-head"><h2>Learning from your judgements</h2></div><div class="panel-body">
         <p class="small" style="margin-top:0">Subtle mistakes need examples. Mark patients' repetitions correct or incorrect in their sessions; with ${L.needed?.reps ?? 40} judged (${L.needed?.incorrect ?? 10} incorrect, ${L.needed?.patients ?? 2} patients) the form check is trained on them.</p>
         <div class="progress mt-s"><span style="width:${Math.min(100, Math.round(100 * (L.labelled || 0) / (L.needed?.reps || 40)))}%"></span></div>
@@ -733,7 +753,11 @@ async function customView(cid) {
   act("#pub", async () => { await api(`/api/custom_exercises/${cid}/publish`, { method: "POST" }); toast("Published - you can now prescribe it"); reload(); });
   act("#arch", async () => { if (!confirm("Archive this exercise? Its prescriptions are stopped.")) return; await api(`/api/custom_exercises/${cid}/archive`, { method: "POST" }); reload(); });
   act("#unarch", async () => { await api(`/api/custom_exercises/${cid}/unarchive`, { method: "POST" }); reload(); });
-  act("#del", async () => { if (!confirm("Delete this exercise and its recordings?")) return; await api(`/api/custom_exercises/${cid}`, { method: "DELETE" }); location.hash = "#/library"; });
+  act("#del", async () => {
+    const ok = await askConfirm({ title: "Delete this exercise?", text: `Its recordings and models are deleted${cx.assignments ? `, and it is removed from ${cx.assignments} patient program${cx.assignments > 1 ? "s" : ""}` : ""}. This cannot be undone.`, yes: "Delete exercise" });
+    if (!ok) return;
+    await api(`/api/custom_exercises/${cid}`, { method: "DELETE" }); toast("Exercise deleted"); location.hash = "#/library";
+  });
   act("#train", async () => { const r = await api(`/api/custom_exercises/${cid}/train`, { method: "POST" }); toast(`Trained on ${r.reps} judged repetitions`); reload(); });
   app.querySelectorAll("#strict [data-v]").forEach((b) => (b.onclick = async () => {
     try { await api(`/api/custom_exercises/${cid}`, { method: "PATCH", body: { strictness: b.dataset.v } }); toast("Strictness saved"); reload(); } catch (ex) { toast(ex.message); }

@@ -48,6 +48,13 @@ export function cameraView(world) {
   return { yaw, view: yaw < 30 ? "front" : yaw < 60 ? "45°" : "side" };
 }
 
+// How well each of the 33 landmarks is seen: MediaPipe's visibility, 0 when it lies outside the picture. MediaPipe
+// still guesses joints it cannot see (the legs of someone sitting close to a laptop); the server pauses counting while
+// the joints an exercise is counted on are not seen, so those wobbling guesses are not counted as repetitions.
+export function visibility(img) {
+  return img.map((p) => (p.x >= -0.01 && p.x <= 1.01 && p.y >= -0.01 && p.y <= 1.01 ? Math.round((p.visibility ?? 1) * 100) / 100 : 0));
+}
+
 // Is the whole body in frame and visible?
 export function framing(img) {
   const need = [11, 12, 23, 24, 25, 26, 27, 28];

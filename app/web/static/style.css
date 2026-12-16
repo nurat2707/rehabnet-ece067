@@ -415,3 +415,4 @@ th.r, td.r { text-align: right; }
 .rv-go { display: inline-flex; align-items: center; gap: 4px; background: none; border: 0; padding: 2px; font: inherit; font-size: 13px; color: var(--text); cursor: pointer; border-radius: 6px; }
 .rv-go:hover { color: var(--accent); }
 .rv-go:focus-visible { outline: 2px solid var(--accent-ring); }
+.confirm-icon.calm { background: var(--accent-50); color: var(--accent); }

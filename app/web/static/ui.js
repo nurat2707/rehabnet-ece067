@@ -171,6 +171,24 @@ export function modal(html) {
   return { el: back.firstElementChild, close };
 }
 
+// A yes / no question in a dialog (instead of the browser's confirm()). Resolves true for yes. The safe answer has focus.
+export function askConfirm({ title, text = "", yes = "Yes", no = "Cancel", danger = true, ic = "alert" }) {
+  return new Promise((resolve) => {
+    let answered = false;
+    const m = modal(`<div class="row" style="gap:14px;align-items:flex-start;flex-wrap:nowrap">
+        <span class="confirm-icon ${danger ? "" : "calm"}">${icon(ic)}</span>
+        <div><h2 style="margin:0 0 4px">${esc(title)}</h2>${text ? `<p class="muted" style="margin:0">${esc(text)}</p>` : ""}</div></div>
+      <div class="row" style="justify-content:flex-end;margin-top:22px"><button class="btn secondary" data-close data-no>${esc(no)}</button><button class="btn ${danger ? "danger" : ""}" data-yes>${esc(yes)}</button></div>`);
+    m.el.classList.add("modal-sm");
+    const done = (v) => { if (answered) return; answered = true; m.close(); resolve(v); };
+    m.el.querySelector("[data-yes]").onclick = () => done(true);
+    m.el.querySelector("[data-no]").onclick = () => done(false);
+    const watch = new MutationObserver(() => { if (!document.body.contains(m.el)) { watch.disconnect(); done(false); } });
+    watch.observe(document.body, { childList: true });
+    m.el.querySelector("[data-no]").focus();
+  });
+}
+
 // ------------------------------------------------------------------ charts (plain SVG)
 export function lineChart(series, { height = 220, ymin = 0, ymax = 100, ylabel = "", dates = true } = {}) {
   // series: [{name, color, points:[{x: Date|number, y: number}]}]

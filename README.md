@@ -179,6 +179,35 @@ repetitions also shrinks their mistakes, so this simulation underrates error det
 On a real squat recording at half range (`app/tests/test_baseline.py`), flagged correct repetitions drop from 58 % to
 8 %, while a 30 deg forward lean is still flagged on every repetition.
 
+## Half repetitions and out-of-view joints
+
+* **Half repetitions** (`scripts/m11_half_rep_eval.py`, models trained on other people): a half repetition used to score
+  like a full one - the general model even rated them higher (median 91 vs 82), because people's normal range
+  differs too much for a general range limit. Each repetition is now also compared with the patient's own recent
+  full repetitions (median of the last 8; from the 4th repetition on). Below 60 % of it (leg abduction 50 %) the
+  repetition is flagged, scored below 60, and the patient hears e.g. "Squat deeper - this one moved 38°, your others
+  about 84°". The first 3 repetitions of a session still depend on the general model alone.
+
+  | | Before | After |
+  |---|---|---|
+  | Half repetitions flagged | 23 % | 69 % |
+  | Half repetitions scored 80 or more | 66 % | 26 % |
+  | Correct repetitions flagged | 31.8 % | 34.3 % |
+  | Physiotherapist-labelled incorrect repetitions flagged | 68.4 % | 69.8 % |
+
+  Subtle mistakes (the physiotherapists' labels) are still judged by the v2 model, AUC 0.77: some incorrect
+  repetitions still score high and some correct ones low.
+* **Joints out of the picture:** MediaPipe still guesses joints it cannot see (the legs of someone sitting close to
+  a laptop); the guesses wobble and were counted as repetitions (2-6 in 28 s of sitting still). The browser now
+  sends how well each joint is seen; while the joints an exercise is counted on are not in the picture, nothing is
+  counted or scored and the patient is told "Counting paused: I can't see your legs". On all 130 REHAB24-6
+  recordings (front, 45°, side-on) no repetition was lost; at most 2 % of a recording's frames were paused.
+* **Managing sessions and programs:** a patient can start a session over (nothing saved), do it again, or delete
+  their own session for 24 hours; the doctor can delete any session of their patients and remove an exercise from a
+  patient's program (sessions already done stay in the history). A doctor-created exercise can be deleted while no
+  patient has done it (its prescriptions are removed with it); afterwards it can be archived. Every deletion is
+  written to the audit log.
+
 ## Doctor-created exercises (Milestone 8)
 
 Besides the six built-in exercises, a doctor can **create an exercise by performing it in front of the webcam**
