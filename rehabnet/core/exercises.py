@@ -158,7 +158,12 @@ def count_weights(ex: Exercise, side):
         return None
     w, c = np.asarray(ex.count_weights, float), np.asarray(ex.count_center, float)
     if ex.sided and side == "l":
-        w, c = w[ANGLE_MIRROR], c[ANGLE_MIRROR]
+        if len(w) > NA:        # weights over joint angles AND posture signals (doctor-created trunk exercises)
+            from .geometry import MIRROR_IDX, MIRROR_SIGN
+            n = len(w)
+            w, c = w[MIRROR_IDX[:n]] * MIRROR_SIGN[:n], c[MIRROR_IDX[:n]] * MIRROR_SIGN[:n]
+        else:
+            w, c = w[ANGLE_MIRROR], c[ANGLE_MIRROR]
     return w, c
 
 
@@ -170,12 +175,15 @@ def count_series(exercise, A, side) -> np.ndarray:
     if wc is None:
         return np.nanmean(A[:, angle_index(ex.count_angle, side)], 1)
     w, c = wc
-    X = A[:, :NA]
+    n = len(w)
+    if A.shape[1] < n:         # rows stored before a posture signal was appended: unknown = the centre
+        A = np.hstack([A, np.full((A.shape[0], n - A.shape[1]), np.nan)])
+    X = A[:, :n]
     return (np.where(np.isfinite(X), X, c) - c) @ w
 
 
 def count_value(exercise, a, side) -> float:
-    """count_series for one sample (a: joint angles of one 10 Hz sample)."""
+    """count_series for one sample (a: one 10 Hz row - joint angles, then the posture signals)."""
     return float(count_series(exercise, np.asarray(a, float)[None, :], side)[0])
 
 

@@ -35,6 +35,10 @@ REGION_ANGLES = {
     "whole": list(ANGLE_NAMES),
 }
 REGION_TEXT = {"arms": "arms and shoulders", "legs": "legs and hips", "trunk": "trunk", "whole": "whole body"}
+# posture signals that may also count a trunk exercise (Milestone 14): bending sideways, twisting, bending forward -
+# joint angles alone do not see a side bend or a twist (KIMORE's were counted on a hip angle)
+REGION_EXTRA = {"trunk": ["trunk_side", "trunk_rot", "trunk_fwd"], "whole": ["trunk_side", "trunk_rot", "trunk_fwd"]}
+COUNT_EXTRA = ["trunk_side", "trunk_rot", "trunk_fwd"]
 COUNT_FLOOR = 2.5          # degrees: the counting signal is a unit-weight combination of joint angles
 COUNT_FLOOR_FRAC = 0.10    # live counter: minimum swing as a share of the doctor's movement (scripts/m8_custom_eval.py)
 MOVING_DEG = 15.0          # a joint "moves" in the exercise when its range in the average repetition exceeds this
@@ -50,6 +54,9 @@ def part_name(angle: str, sided: bool) -> str:
     """'r_knee' -> 'knee' (one-sided, exercising side) / 'right knee' (two-sided); 'hip_abd_l' -> 'other leg'..."""
     if angle == "trunk_lean":
         return "upper body"
+    if angle in ("trunk_side", "trunk_rot", "trunk_fwd"):
+        return {"trunk_side": "upper body (sideways bend)", "trunk_rot": "upper body (twist)",
+                "trunk_fwd": "upper body (forward bend)"}[angle]
     if angle == "thigh_spread":
         return "legs"
     if angle.startswith("hip_abd_"):
@@ -83,8 +90,11 @@ def canonical_signals(S: np.ndarray, side: str | None, sided: bool) -> np.ndarra
 
 
 # ------------------------------------------------------------------ counting signal
-def _fill_angles(S):
-    A = np.array(S[:, :NA], float)
+def _fill_angles(S, width=NA):
+    S = np.asarray(S, float)
+    if S.shape[1] < width:
+        S = np.hstack([S, np.full((S.shape[0], width - S.shape[1]), np.nan)])
+    A = np.array(S[:, :width], float)
     mu = np.nanmedian(A, 0)
     mu = np.where(np.isfinite(mu), mu, 0.0)
     return np.where(np.isfinite(A), A, mu), mu
@@ -118,22 +128,30 @@ def _mean_curve(A, reps, n=20):
 
 
 def region_angles(region: str, seen=None) -> list[str]:
-    """Joint angles of the body region that may count the exercise; with seen (angle names the camera saw clearly,
-    canonical side), only those. MediaPipe still guesses joints outside the picture, and the guesses wobble: counted,
-    the wobble looks like repetitions (a doctor sitting close to the laptop "did" 8 squats)."""
-    names = REGION_ANGLES.get(region, ANGLE_NAMES)
+    """Signals of the body region that may count the exercise (joint angles; for the trunk also the sideways bend,
+    twist and forward bend); with seen (names the camera saw, canonical side), only those. MediaPipe still guesses
+    joints outside the picture, and the guesses wobble: counted, the wobble looks like repetitions (a doctor sitting
+    close to the laptop "did" 8 squats)."""
+    names = list(REGION_ANGLES.get(region, ANGLE_NAMES)) + REGION_EXTRA.get(region, [])
     return [n for n in names if seen is None or n in seen]
 
 
+def _width(region: str) -> int:
+    """Columns the counting weights cover: joint angles only, or also the posture signals."""
+    return len(SIGNAL_NAMES) if REGION_EXTRA.get(region) else NA
+
+
 def find_counting_signal(S: np.ndarray, n_stated: int, region: str, seen=None) -> dict:
-    """Weights over ANGLE_NAMES (+ centre) of the counting signal for this recording; see the module docstring."""
-    A, mu = _fill_angles(S)
-    allowed = [ANGLE_NAMES.index(n) for n in (region_angles(region, seen) or region_angles(region))]
-    mask = np.zeros(NA)
+    """Weights over the first _width(region) SIGNAL_NAMES (+ centre) of the counting signal for this recording; see
+    the module docstring."""
+    W = _width(region)
+    A, mu = _fill_angles(S, W)
+    allowed = [SIGNAL_NAMES.index(n) for n in (region_angles(region, seen) or region_angles(region))]
+    mask = np.zeros(W)
     mask[allowed] = 1.0
     seeds = []
     for j in allowed:
-        e = np.zeros(NA)
+        e = np.zeros(W)
         e[j] = 1.0
         seeds.append(_count(A, mu, e))
     X = (A - A.mean(0)) * mask
@@ -143,6 +161,11 @@ def find_counting_signal(S: np.ndarray, n_stated: int, region: str, seen=None) -
 
     def err(o):
         return abs(len(o["reps"]) - n_stated)
+    # the joint that moves most: how many repetitions it shows (to tell the doctor when the stated number had to
+    # be matched with a smaller movement - a mistyped number otherwise silently picks another joint)
+    single = seeds[: len(allowed)]
+    big = max(range(len(single)), key=lambda i: abs(single[i]["peak"] - single[i]["rest"]))
+    largest = dict(name=SIGNAL_NAMES[allowed[big]], n=len(single[big]["reps"]))
     best_err = min(err(o) for o in seeds)
     first = max([o for o in seeds if err(o) == best_err], key=lambda o: abs(o["peak"] - o["rest"]))
     out = first
@@ -155,6 +178,7 @@ def find_counting_signal(S: np.ndarray, n_stated: int, region: str, seen=None) -
                 out = cand
     out["center"] = mu
     out["n_found"] = len(out["reps"])
+    out["largest"] = largest
     return out
 
 
@@ -189,13 +213,23 @@ def analyse(S: np.ndarray, n_stated: int, region: str, sided: bool, side: str | 
                           f"({amp:.0f} deg) - make it bigger or film closer."))
     if jitter > 0 and amp / jitter < 15:
         gates.append(dict(ok=False, code="noisy", text="The body landmarks were unsteady - check the light and that your whole body is in view."))
+    big = cs.get("largest")
+    w0 = cs["w"]
+    top = SIGNAL_NAMES[int(np.argmax(np.abs(w0)))]
+    kind = lambda n: n[2:] if n[:2] in ("l_", "r_") else (n[:-2] if n[-2:] in ("_l", "_r") else n)
+    # only clear cases: one joint alone is often a repetition off, and the left and right knee are the same movement
+    if (big and abs(big["n"] - n_stated) >= 2 and kind(big["name"]) != kind(top) and big["n"] >= MIN_REPS
+            and cs["n_found"] == n_stated):
+        gates.append(dict(ok=False, code="steer", suggest=big["n"], text=(
+            f"Your biggest movement ({part_name(big['name'], sided)}) shows {big['n']} repetitions; to match the {n_stated} "
+            f"you said, a smaller movement ({part_name(top, sided)}) is counted. If you did {big['n']}, change the number.")))
     if any(r["outlier"] for r in reps):
         gates.append(dict(ok=True, code="outlier", text="Some repetitions differ from the others and were unticked - check them."))
     for r in reps:
         if not 0.8 <= r["duration"] <= 15:
             r["outlier"] = True
     w = cs["w"]
-    main = [ANGLE_NAMES[i] for i in np.argsort(-np.abs(w))[:2] if abs(w[i]) >= 0.5 * np.abs(w).max()]
+    main = [SIGNAL_NAMES[i] for i in np.argsort(-np.abs(w))[:2] if abs(w[i]) >= 0.5 * np.abs(w).max()]
     return dict(weights=w.tolist(), center=cs["center"].tolist(), rest=cs["rest"], peak=cs["peak"], n_found=cs["n_found"],
                 n_stated=n_stated, reps=reps, gates=gates, ok=all(g["ok"] for g in gates), main=main,
                 trace=np.round(x, 1).tolist(), region=region, sided=sided, side=side, amplitude=round(float(amp), 1))
@@ -222,9 +256,10 @@ def make_exercise(key: str, name: str, instructions: str, region: str, sided: bo
     rom = np.ptp(M[:, :NA], 0)
     w = np.asarray(weights, float)
     order = np.argsort(-np.abs(w))
-    main = [ANGLE_NAMES[i] for i in order[:2] if abs(w[i]) >= 0.5 * np.abs(w).max()]
+    main = [SIGNAL_NAMES[i] for i in order[:2] if abs(w[i]) >= 0.5 * np.abs(w).max()]
     moving = [ANGLE_NAMES[i] for i in np.argsort(-rom) if rom[i] > MOVING_DEG and ANGLE_NAMES[i] != "trunk_lean"][:5]
-    key_angles = list(dict.fromkeys(main + moving + ["trunk_lean"]))
+    # the v1 references compare joint angles: a posture signal that counts the exercise is not one of them
+    key_angles = list(dict.fromkeys([a for a in main if a in ANGLE_NAMES] + moving + ["trunk_lean"]))
     region_still = [a for a in REGION_ANGLES["whole"] if a not in key_angles and rom[ANGLE_NAMES.index(a)] < STILL_DEG
                     and a not in ("thigh_spread",)]
     stability = ["trunk_lean"] + [a for a in region_still if a != "trunk_lean"][:3]
@@ -332,6 +367,9 @@ CHECKS = {"range": ("range", 0), "trunk_fwd": ("trunk", 1), "trunk_side": ("trun
 DEFAULT_CAL = {"s0": {"range": 0.2, "trunk": 3.0, "tempo": 0.25, "symmetry": 5.0, "path": 12.0, "still": 6.0},
                "limit": {"range": 3.0, "trunk": 3.0, "tempo": 3.0, "symmetry": 3.0, "path": 3.0, "still": 3.0}}
 STRICTNESS = {"lenient": 1.3, "normal": 1.0, "strict": 0.8}
+# the kinds of form check a doctor can switch off for an exercise (e.g. upper-body lean when patients may squat in
+# their own style: one demonstration otherwise defines "correct" narrowly - Milestone 14, KIMORE squats)
+CHECK_KINDS = ("range", "trunk", "still", "tempo", "symmetry", "path")
 
 
 def load_calibration() -> dict:
@@ -358,6 +396,8 @@ class CustomQuality:
     ref_duration: float = 2.0
     n_ref: int = 0
     personal: dict = field(default_factory=dict)  # patient baseline: check -> the patient's approved mean
+    off: list = field(default_factory=list)      # kinds of check switched off by the doctor (CHECK_KINDS)
+    ref_rng: dict = field(default_factory=dict)  # how far each joint moves in the doctor's repetitions (match_features)
     fx: object = None                            # posture feature extractor (quality.QualityModel.extractor)
     mu_f: np.ndarray = None                      # features of the doctor's repetitions: mean and spread
     sd_f: np.ndarray = None
@@ -369,7 +409,7 @@ class CustomQuality:
         M = _mean_curve_signals(reps)
         main_dir = {}
         for a in main:   # +1 if the joint angle increases from the start position to the peak of the movement
-            d = M[:, ANGLE_NAMES.index(a)] - M[0, ANGLE_NAMES.index(a)]
+            d = M[:, SIGNAL_NAMES.index(a)] - M[0, SIGNAL_NAMES.index(a)]
             main_dir[a] = float(np.sign(d[int(np.argmax(np.abs(d)))]) or 1.0)
         q = cls(exercise, sided, list(main), main_dir, list(still), [tuple(p) for p in pairs], cal=cal, strictness=strictness)
         V = [_check_values(A, q.main, q.still, q.pairs) for A in reps]
@@ -380,6 +420,8 @@ class CustomQuality:
         if v1_ref_scores is not None and len(v1_ref_scores):
             q.mu["path"], q.sd["path"] = float(np.mean(v1_ref_scores)), float(np.std(v1_ref_scores))
         q.ref_duration = float(np.exp(q.mu["tempo"]) if np.isfinite(q.mu.get("tempo", np.nan)) else 2.0)
+        rr = [_ranges(A) for A in reps]
+        q.ref_rng = {n: float(np.nanmean([x[n] for x in rr])) for n in MATCH_SIGNALS}
         q.n_ref = len(reps)
         try:
             from .quality import QualityModel
@@ -403,8 +445,11 @@ class CustomQuality:
         if v1_score is not None and "path" in self.mu:
             vals["path"] = float(v1_score)
         out = {}
+        off = set(getattr(self, "off", None) or ())
         for k, v in vals.items():
             kind = CHECKS["still" if k.startswith("still:") else k][0]
+            if kind in off:
+                continue
             mu, sd = self.mu.get(k, np.nan), self.sd.get(k, 0.0)
             if not (np.isfinite(v) and np.isfinite(mu)):
                 continue
@@ -501,6 +546,12 @@ class CustomQuality:
             return "Lift your leg further out to the side"
         if a == "trunk_lean":
             return "Bend your upper body further" if inc else "Straighten up further"
+        if a == "trunk_side":
+            return "Bend further to the side"
+        if a == "trunk_rot":
+            return "Turn your upper body further"
+        if a == "trunk_fwd":
+            return "Bend forward further"
         return f"Move your {noun} through a bigger range"
 
     # ---------------------------------------------------------------- doctor's typical mistakes
@@ -612,6 +663,41 @@ class CustomQuality:
 
 STRICTNESS_P = {"lenient": 0.85, "normal": 1.0, "strict": 1.12}
 
+# ------------------------------------------------------------------ is it the same exercise? (Milestone 14)
+MATCH_SIGNALS = list(ANGLE_NAMES) + COUNT_EXTRA
+
+
+def _ranges(A) -> dict:
+    """How far each joint angle / trunk signal moves in a repetition (95th - 5th percentile, degrees)."""
+    A = np.asarray(A, float)
+    out = {}
+    for n in MATCH_SIGNALS:
+        j = SIGNAL_NAMES.index(n)
+        v = A[:, j] if j < A.shape[1] else np.array([])
+        v = v[np.isfinite(v)]
+        out[n] = float(np.percentile(v, 95) - np.percentile(v, 5)) if len(v) > 2 else np.nan
+    return out
+
+
+def match_features(q, A, side) -> dict:
+    """A counted repetition against the doctor's: the joint that moved most beyond the doctor's (among those the
+    doctor kept nearly still), and how alike the two movement profiles are. A different exercise moves other joints
+    (squats bend the knees; an arm raise does not)."""
+    q = getattr(q, "checks", q)
+    ref = getattr(q, "ref_rng", None) or {}
+    if not ref:
+        return {}
+    r = _ranges(canonical_signals(A, side, q.sided))
+    still = [n for n in MATCH_SIGNALS if np.isfinite(ref[n]) and ref[n] < STILL_DEG and np.isfinite(r[n])]
+    extra = {n: r[n] - ref[n] for n in still}
+    worst = max(extra, key=extra.get) if extra else None
+    names = [n for n in MATCH_SIGNALS if np.isfinite(ref[n]) and np.isfinite(r[n])]
+    a, b = np.array([r[n] for n in names]), np.array([ref[n] for n in names])
+    main = [m for m in q.main if np.isfinite(r.get(m, np.nan)) and ref.get(m)]
+    return dict(unexpected=float(extra[worst]) if worst else 0.0, unexpected_at=worst or "",
+                profile_cos=float(a @ b / (np.linalg.norm(a) * np.linalg.norm(b) + 1e-9)),
+                main_ratio=float(np.mean([r[m] / max(ref[m], 1.0) for m in main])) if main else np.nan)
+
 
 def _kind_feature(k, z):
     kind, d = CHECKS["still" if k.startswith("still:") else k]
@@ -619,7 +705,42 @@ def _kind_feature(k, z):
 
 
 # ------------------------------------------------------------------ models for the live engine
-def build_models(ex: Exercise, reps: list, mistakes=(), strictness: str = "normal", cal=None) -> dict:
+# The v1 reference rows (movement path, shape, range of motion...) score a repetition against the spread of the
+# references' own leave-one-out values: 100 at their median, 50 at their 95th percentile, 0 at twice that. One
+# doctor's repetitions are so alike that this spread is 10-60 x narrower than for the built-in exercises (references
+# from many people), so anyone else scored 0 on them. Minimum spread of a doctor-created exercise: what makes the
+# median CORRECT repetition of another person score 75 (scripts/m14_reference_spread_eval.py, REHAB24-6, median over
+# the 6 exercises: path 1.70, shape 0.60, range 0.46), and at least the smallest span among the built-in exercises.
+MIN_SPAN = {"posture": 1.70, "similarity": 0.60, "rom": 0.52, "stability": 4.0, "tempo": 0.27, "symmetry": 6.5}
+
+
+def widen_reference(model):
+    """Idempotent: model.spread_display = the spread of each v1 factor, floored at MIN_SPAN (applied when built and
+    when loaded). Only the rows shown to people use it: the form check's input (the v1 score) keeps model.spread,
+    with which its calibration was learned."""
+    from .scoring import LOWER_IS_BETTER
+    wide = {}
+    for k, (q50, edge) in getattr(model, "spread", {}).items():
+        span = max(abs(edge - q50), MIN_SPAN.get(k, 0.0))
+        wide[k] = (q50, q50 + span if LOWER_IS_BETTER[k] else q50 - span)
+    model.spread_display = wide
+    return model
+
+
+def display_subs(model, factors) -> dict:
+    """The v1 rows (movement path, shape, range...) as shown for a doctor-created exercise: model.subscore with the
+    widened spread."""
+    import copy
+    wide = getattr(model, "spread_display", None)
+    if not wide:
+        return None
+    m = copy.copy(model)
+    m.spread = wide
+    from .scoring import WEIGHTS
+    return {k: m.subscore(k, factors.get(k)) for k in WEIGHTS}
+
+
+def build_models(ex: Exercise, reps: list, mistakes=(), strictness: str = "normal", cal=None, checks_off=()) -> dict:
     """Counter thresholds, v1 references (both sides for one-sided exercises) and the form checks, from the
     doctor's canonical repetitions (list of (T, SIGNAL_NAMES)). mistakes: [(reps, text)] (canonical).
     Returns the dict the live engine loads (app/server/engine.py custom_models)."""
@@ -633,7 +754,7 @@ def build_models(ex: Exercise, reps: list, mistakes=(), strictness: str = "norma
     sides = ("l", "r") if ex.sided else ("both",)
     for sd in sides:
         src = [mirror_signals(R) for R in reps] if sd == "l" else reps
-        model = ReferenceModel.build(ex, None if sd == "both" else sd, [R[:, :NA] for R in src], max_refs=80)
+        model = widen_reference(ReferenceModel.build(ex, None if sd == "both" else sd, [R[:, :NA] for R in src], max_refs=80))
         refs[sd] = dict(model=model, thresholds=th, counter=counter)
     m = refs["r" if ex.sided else "both"]["model"]
     v1_loo = [m.score(R[:, :NA], exclude=i)["score"] for i, R in enumerate(m.reps)] if len(m.reps) >= 3 else None
@@ -641,6 +762,7 @@ def build_models(ex: Exercise, reps: list, mistakes=(), strictness: str = "norma
     still = [resolve(a, "r") for a in ex.stability_angles if resolve(a, "r") != "trunk_lean"]
     pairs = [(resolve(a, "r"), resolve(b, "r")) for a, b in ex.symmetric_pairs]
     q = CustomQuality.build(ex.key, ex.sided, main, reps, still, pairs, v1_ref_scores=v1_loo, cal=cal, strictness=strictness)
+    q.off = [k for k in checks_off if k in CHECK_KINDS]
     for mreps, text in mistakes:
         q.add_mistake(mreps, "r" if ex.sided else None, text)
     return dict(refs=refs, quality=q, thresholds=th, counter=counter, n_reps=len(reps), version=1)

@@ -65,8 +65,15 @@ def exercise_from_definition(d: dict) -> Exercise:
 
 
 def load_registry(s) -> int:
-    """Register every built custom exercise (at server start); archived ones too, so old sessions keep their name."""
+    """Register every built custom exercise (at server start); archived and deleted ones too, so old sessions keep
+    their name. An exercise left published or archived without its main recording (possible before Milestone 13:
+    archive, delete the recording, unarchive) is turned back into a draft that must be recorded again."""
     n = 0
+    for cx in s.query(CustomExercise).filter(CustomExercise.status.in_(("published", "archived"))).all():
+        if _primary(s, cx) is None:
+            _unbuild(cx)
+            cx.status = "draft"
+    s.commit()
     for cx in s.query(CustomExercise).filter(CustomExercise.definition.isnot(None)).all():
         try:
             register_custom(exercise_from_definition(json.loads(cx.definition)))
@@ -76,19 +83,38 @@ def load_registry(s) -> int:
     return n
 
 
+LIVE = ("draft", "published", "archived")     # "deleted": kept only so patients' past sessions keep the name
+
+
 def visible(cx: CustomExercise, u: User) -> bool:
-    return cx.doctor_id == u.id or (cx.shared and cx.status == "published")
+    return cx.status in LIVE and (cx.doctor_id == u.id or (cx.shared and cx.status == "published"))
+
+
+def usable(cx: CustomExercise) -> bool:
+    """Built, with its models on disk (a session can be run)."""
+    return cx.definition is not None and cx.status in ("draft", "published") and os.path.exists(models_path(cx.key))
+
+
+def _unbuild(cx: CustomExercise) -> None:
+    """Forget the models built from the main recording (it was deleted). The definition stays registered for the
+    names of sessions already done; the exercise cannot be used until it is recorded and built again."""
+    for p in (models_path(cx.key), _learned_path(cx.key)):
+        if os.path.exists(p):
+            os.remove(p)
+    forget_custom(cx.key)
+    cx.report = None
 
 
 def custom_listing(s, u: User) -> list[dict]:
     """Custom exercises for GET /api/exercises: a doctor sees their own (not archived) and shared published ones,
     a patient the ones prescribed to them."""
-    q = s.query(CustomExercise).filter(CustomExercise.definition.isnot(None), CustomExercise.status != "archived")
+    q = s.query(CustomExercise).filter(CustomExercise.definition.isnot(None), CustomExercise.status.in_(("draft", "published")))
     if u.role == "doctor":
         items = [cx for cx in q.all() if visible(cx, u)]
     else:
         keys = {a.exercise for a in s.query(Assignment).filter(Assignment.patient_id == u.id, Assignment.active.is_(True))}
-        items = [cx for cx in q.all() if cx.key in keys]
+        items = [cx for cx in q.all() if cx.key in keys and cx.status == "published"]
+    items = [cx for cx in items if usable(cx)]
     return [dict(key=cx.key, name=cx.name, instructions=cx.instructions, sided=cx.sided, demo=None,
                  demo_figure=f"/api/custom_exercises/{cx.id}/demo", view=cx.view, custom=True, status=cx.status, side_rec=cx.side,
                  mine=cx.doctor_id == u.id, id=cx.id) for cx in items]
@@ -100,11 +126,11 @@ def can_use(s, u: User, key: str, assignment=None) -> bool:
     cx = s.query(CustomExercise).filter(CustomExercise.key == key).first()
     if cx is None:
         return True
-    if cx.definition is None:
+    if not usable(cx):
         return False
     if assignment is not None:
-        return assignment.patient_id == u.id and cx.status != "archived"
-    return u.role == "doctor" and visible(cx, u) and cx.status != "archived"
+        return assignment.patient_id == u.id and cx.status == "published"
+    return u.role == "doctor" and visible(cx, u)
 
 
 def models_path(key: str) -> str:
@@ -150,7 +176,7 @@ def seen_angles(vis) -> set[str] | None:
     rows = [v for v in vis if v is not None]
     if not rows:
         return set()
-    return {n for n in ANGLE_NAMES
+    return {n for n in ANGLE_NAMES + cc.COUNT_EXTRA
             if sum(min(v[i] for i in landmarks_needed(n)) > 0 for v in rows) >= SEEN_FRAC * len(rows)}
 
 
@@ -207,13 +233,14 @@ def _provisional(cx, an, C) -> tuple[Exercise, object, dict]:
     return ex, th, dict(floor=cc.COUNT_FLOOR, floor_frac=cc.COUNT_FLOOR_FRAC)
 
 
-def analyse_recording(s, cx: CustomExercise, frames, kind: str, n_stated: int, vis=None) -> dict:
+def analyse_recording(s, cx: CustomExercise, frames, kind: str, n_stated: int, vis=None, as_primary=None) -> dict:
+    """as_primary: re-analysing a stored recording (True: it is the main one), else decided by what exists."""
     S, times = signals_and_times(frames)
     if len(S) < 30:
         raise HTTPException(400, "The recording is too short or no person was seen - record again with your whole body in view.")
     seen = _canonical_seen(cx, seen_angles(vis))
     prim = _primary(s, cx)
-    if kind == "correct" and prim is None:
+    if as_primary or (as_primary is None and kind == "correct" and prim is None):
         if seen is not None and not cc.region_angles(cx.region, seen):
             raise HTTPException(400, _not_seen_text(cc.REGION_TEXT.get(cx.region, "body")))
         an = cc.analyse(S, n_stated, cx.region, cx.sided, cx.side, seen=seen)
@@ -275,7 +302,7 @@ def build(s, cx: CustomExercise) -> dict:
         sel = [C[reps[i]["start"]: reps[i]["end"] + 1] for i in _included(r, reps)]
         if sel:
             mistakes.append((sel, r.text or "Watch your form - compare with the demonstration."))
-    models = cc.build_models(ex, segs, mistakes, strictness=cx.strictness)
+    models = cc.build_models(ex, segs, mistakes, strictness=cx.strictness, checks_off=json.loads(cx.checks_off or "[]"))
     learned = _load_learned(cx.key)
     if learned is not None:
         models["quality"] = cc.CombinedQuality(learned, models["quality"])
@@ -393,7 +420,7 @@ current_user, db, doctor_only = None, None, None
 
 def _own(s, cid: int, d: User) -> CustomExercise:
     cx = s.get(CustomExercise, cid)
-    if not cx or cx.doctor_id != d.id:
+    if not cx or cx.doctor_id != d.id or cx.status not in LIVE:
         raise HTTPException(404, "Exercise not found")
     return cx
 
@@ -402,7 +429,8 @@ def cx_json(s, cx, detail=False):
     n_asg = s.query(Assignment).filter(Assignment.exercise == cx.key, Assignment.active.is_(True)).count()
     d = dict(id=cx.id, key=cx.key, name=cx.name, instructions=cx.instructions, region=cx.region, sided=cx.sided,
              side=cx.side, view=cx.view, status=cx.status, shared=cx.shared, strictness=cx.strictness,
-             built=cx.definition is not None, created=cx.created.isoformat() + "Z", updated=cx.updated.isoformat() + "Z",
+             checks_off=json.loads(cx.checks_off or "[]"),
+             built=usable(cx) or (cx.status == "archived" and cx.definition is not None), created=cx.created.isoformat() + "Z", updated=cx.updated.isoformat() + "Z",
              assignments=n_asg, report=json.loads(cx.report) if cx.report else None,
              sessions=s.query(ExSession).filter(ExSession.exercise == cx.key).count())
     if detail:
@@ -428,6 +456,7 @@ class CustomPatch(BaseModel):
     instructions: str | None = Field(None, max_length=2000)
     strictness: str | None = Field(None, pattern="^(lenient|normal|strict)$")
     shared: bool | None = None
+    checks_off: list[str] | None = Field(None, max_length=6)
 
 
 class RecordingIn(BaseModel):
@@ -440,6 +469,10 @@ class RecordingIn(BaseModel):
 
 class IncludedIn(BaseModel):
     included: list[int]
+
+
+class CountIn(BaseModel):
+    n_reps: int = Field(ge=1, le=60)
 
 
 class LabelsIn(BaseModel):
@@ -482,11 +515,18 @@ def install(app):
     def patch(cid: int, body: CustomPatch, d: User = Depends(doctor_only), s=Depends(db)):
         cx = _own(s, cid, d)
         ch = body.model_dump(exclude_none=True)
+        if "checks_off" in ch:
+            bad = set(ch["checks_off"]) - set(cc.CHECK_KINDS)
+            if bad:
+                raise HTTPException(400, f"Unknown check: {', '.join(sorted(bad))}")
+            if len(set(ch["checks_off"])) >= len(cc.CHECK_KINDS):
+                raise HTTPException(400, "Keep at least one form check on")
+            ch["checks_off"] = json.dumps(sorted(set(ch["checks_off"])))
         for k, v in ch.items():
             setattr(cx, k, v.strip() if isinstance(v, str) else v)
         cx.updated = now()
         s.commit()
-        if cx.definition is not None and ({"strictness", "name", "instructions"} & set(ch)):
+        if usable(cx) and ({"strictness", "name", "instructions", "checks_off"} & set(ch)):
             build(s, cx)
         return cx_json(s, cx, detail=True)
 
@@ -543,15 +583,40 @@ def install(app):
         s.commit()
         return dict(ok=True, included=json.loads(rec.included))
 
+    @router.post("/api/custom_exercises/{cid}/recordings/{rid}/count")
+    def set_count(cid: int, rid: int, body: CountIn, d: User = Depends(doctor_only), s=Depends(db)):
+        """Correct the number of repetitions the doctor did: the recording is analysed again with it (the counting
+        movement is chosen to match the stated number, so a wrong number can pick the wrong joint)."""
+        cx = _own(s, cid, d)
+        rec = s.get(CustomRecording, rid)
+        if not rec or rec.exercise_id != cx.id:
+            raise HTTPException(404, "Recording not found")
+        main = rec.kind == "correct" and _primary(s, cx).id == rec.id
+        if main and cx.status != "draft":
+            raise HTTPException(400, "The main recording of a published exercise cannot be changed")
+        an = analyse_recording(s, cx, unpack_frames(rec.data_enc), rec.kind, body.n_reps, unpack_vis(rec.data_enc),
+                               as_primary=main)
+        rec.n_stated, rec.analysis, rec.included = body.n_reps, json.dumps(an), None
+        if main:
+            _unbuild(cx)                         # the repetitions changed: build again
+        cx.updated = now()
+        s.commit()
+        return dict(ok=True, analysis=an)
+
     @router.delete("/api/custom_exercises/{cid}/recordings/{rid}")
     def delete_recording(cid: int, rid: int, d: User = Depends(doctor_only), s=Depends(db)):
         cx = _own(s, cid, d)
         rec = s.get(CustomRecording, rid)
         if not rec or rec.exercise_id != cx.id:
             raise HTTPException(404, "Recording not found")
-        if cx.status == "published" and rec.kind == "correct" and _primary(s, cx).id == rec.id:
-            raise HTTPException(400, "This is the main recording of a published exercise - archive the exercise instead")
+        main = rec.kind == "correct" and _primary(s, cx).id == rec.id
+        if main and cx.status in ("published", "archived"):
+            raise HTTPException(400, "This is the main recording of a published exercise. To record it again, "
+                                     "delete the exercise and create it again - patients' past sessions stay in their history.")
         s.delete(rec)
+        if main:
+            _unbuild(cx)
+        cx.updated = now()
         s.commit()
         return dict(ok=True)
 
@@ -581,8 +646,12 @@ def install(app):
     @router.post("/api/custom_exercises/{cid}/archive")
     def archive(cid: int, d: User = Depends(doctor_only), s=Depends(db)):
         cx = _own(s, cid, d)
-        cx.status, cx.updated = "archived", now()
-        s.query(Assignment).filter(Assignment.exercise == cx.key, Assignment.active.is_(True)).update({"active": False})
+        if cx.status != "published":
+            raise HTTPException(400, "Only a published exercise can be archived")
+        act = s.query(Assignment).filter(Assignment.exercise == cx.key, Assignment.active.is_(True)).all()
+        for a in act:
+            a.active = False
+        cx.status, cx.updated, cx.paused = "archived", now(), json.dumps([a.id for a in act])
         s.commit()
         from .main import audit
         audit(s, d.id, "custom_exercise_archived", cx.key)
@@ -591,28 +660,40 @@ def install(app):
     @router.post("/api/custom_exercises/{cid}/unarchive")
     def unarchive(cid: int, d: User = Depends(doctor_only), s=Depends(db)):
         cx = _own(s, cid, d)
-        cx.status = "published" if cx.definition else "draft"
+        if cx.status != "archived":
+            raise HTTPException(400, "This exercise is not archived")
+        if _primary(s, cx) is None or cx.definition is None or not os.path.exists(models_path(cx.key)):
+            _unbuild(cx)
+            cx.status = "draft"           # nothing to publish: record it again
+        else:
+            cx.status = "published"       # the prescriptions archiving paused are resumed
+            ids = json.loads(cx.paused or "[]")
+            if ids:
+                s.query(Assignment).filter(Assignment.id.in_(ids)).update({"active": True}, synchronize_session=False)
+        cx.paused, cx.updated = None, now()
         s.commit()
         return cx_json(s, cx)
 
     @router.delete("/api/custom_exercises/{cid}")
     def delete(cid: int, d: User = Depends(doctor_only), s=Depends(db)):
         cx = _own(s, cid, d)
-        # patients' sessions with it must stay readable: then archive instead. Prescriptions alone are removed with it.
-        if s.query(ExSession).filter(ExSession.exercise == cx.key).count():
-            raise HTTPException(400, "Patients have done sessions with this exercise - archive it instead, so their history stays readable")
+        # removed with it: recordings, models, prescriptions, personal baselines. Sessions patients already did stay
+        # in their history: then the exercise is only marked deleted, so those sessions keep its name.
+        from .db import Baseline
         n_asg = s.query(Assignment).filter(Assignment.exercise == cx.key).delete()
+        s.query(Baseline).filter(Baseline.exercise == cx.key).delete()
         s.query(CustomRecording).filter(CustomRecording.exercise_id == cx.id).delete()
-        for p in (models_path(cx.key), _learned_path(cx.key)):
-            if os.path.exists(p):
-                os.remove(p)
-        unregister_custom(cx.key)
-        forget_custom(cx.key)
-        s.delete(cx)
+        _unbuild(cx)
+        n_ses = s.query(ExSession).filter(ExSession.exercise == cx.key).count()
+        if n_ses:
+            cx.status, cx.shared, cx.paused, cx.updated = "deleted", False, None, now()
+        else:
+            unregister_custom(cx.key)
+            s.delete(cx)
         s.commit()
         from .main import audit
-        audit(s, d.id, "custom_exercise_deleted", f"{cx.key}:{n_asg} prescriptions removed")
-        return dict(ok=True)
+        audit(s, d.id, "custom_exercise_deleted", f"{cx.key}:{n_asg} prescriptions removed, {n_ses} sessions kept")
+        return dict(ok=True, prescriptions=n_asg, sessions=n_ses)
 
     @router.get("/api/custom_exercises/{cid}/demo")
     def demo(cid: int, u: User = Depends(current_user), s=Depends(db)):

@@ -666,10 +666,21 @@ def edit_assignment(aid: int, body: AssignPatch, d: User = Depends(doctor_only),
     a = s.get(Assignment, aid)
     if not a or a.doctor_id != d.id:
         raise HTTPException(404, "Not found")
+    if body.active and not a.active and not available(s, a.exercise):
+        raise HTTPException(400, "This exercise is not published right now - publish (or restore) it first")
     for k, v in body.model_dump(exclude_none=True).items():
         setattr(a, k, v)
     s.commit()
     return assignment_json(a)
+
+
+def available(s, key: str) -> bool:
+    """Can patients do this exercise now? Built-in: yes; doctor-created: published, with its models."""
+    if key in EXERCISES:
+        return True
+    from .custom import custom_of, usable
+    cx = custom_of(s, key)
+    return cx is not None and cx.status == "published" and usable(cx)
 
 
 @app.delete("/api/assignments/{aid}")
@@ -754,6 +765,8 @@ def my_assignments(u: User = Depends(current_user), s=Depends(db)):
     asg = s.query(Assignment).filter(Assignment.patient_id == u.id, Assignment.active.is_(True)).all()
     out = []
     for a in asg:
+        if not available(s, a.exercise):      # e.g. a doctor-created exercise being recorded again
+            continue
         done = s.query(ExSession).filter(ExSession.assignment_id == a.id, ExSession.ended.isnot(None),
                                          ExSession.started > now() - dt.timedelta(days=7)).count()
         today = s.query(ExSession).filter(ExSession.assignment_id == a.id, ExSession.ended.isnot(None),
@@ -977,7 +990,7 @@ async def ws_session(ws: WebSocket):
                 s.delete(rec)
             s.commit()
             try:
-                for r in res["reps"][n_before:]:   # repetitions scored only when the session ended
+                for r in [r for r in live.results[n_before:] if not r.get("not_counted")]:   # scored only at the end
                     await ws.send_text(json.dumps(dict(type="rep_scored", **r)))
                 await ws.send_text(json.dumps(dict(type="summary", session_id=rec.id if rec.reps else None, **sm)))
                 await ws.close()
@@ -1013,6 +1026,10 @@ def set_baseline(pid: int, sid: int, body: BaselineIn | None = None, d: User = D
     x = s.get(ExSession, sid)
     if not x or x.patient_id != p.id:
         raise HTTPException(404, "Session not found")
+    from .custom import custom_of, usable
+    cx = custom_of(s, x.exercise)
+    if cx is not None and not usable(cx):
+        raise HTTPException(400, "This exercise was deleted or is being recorded again - it cannot be a baseline now")
     from .baseline import MIN_REPS, baseline_from_session
     data = baseline_from_session(sec.decrypt_json(x.data_enc), x.exercise, x.side, keep=body.reps if body else None)
     if data is None:

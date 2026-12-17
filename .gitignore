@@ -15,6 +15,7 @@ app/data/backups/
 # large data (re-downloadable, see README)
 data/rehab24_6/
 data/mp_rehab24/
+data/mp_kimore_rgb/
 data/processed/rehab24_reps.pkl
 data/processed/rehab24_signals.pkl
 data/processed/m6_segments_v1.pkl

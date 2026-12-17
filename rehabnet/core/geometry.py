@@ -26,8 +26,20 @@ for _s in ("l", "r"):
                     f"{_s}_elbow_up", f"{_s}_arm_plane", f"{_s}_knee_out", f"{_s}_knee_fwd", f"{_s}_ankle_out",
                     f"{_s}_ankle_fwd", f"{_s}_knee_over_toe", f"{_s}_heel_lift", f"{_s}_foot_up"]
 EXTRA_NAMES += ["knee_width_ratio", "trunk_fwd", "trunk_side", "pelvis_tilt", "shoulder_tilt", "head_fwd"]
+M9_WIDTH = len(ANGLE_NAMES) + len(EXTRA_NAMES)     # rows stored from Milestone 9 to 13 have this many columns
+# Milestone 14: twist of the shoulders against the hips (degrees, + = left shoulder forward), so a doctor can record
+# a trunk rotation; appended last, so older stored rows keep their columns (pad_signals)
+EXTRA_NAMES += ["trunk_rot"]
 SIGNAL_NAMES = ANGLE_NAMES + EXTRA_NAMES
-NEGATE_ON_MIRROR = {"trunk_side", "pelvis_tilt", "shoulder_tilt"}
+NEGATE_ON_MIRROR = {"trunk_side", "pelvis_tilt", "shoulder_tilt", "trunk_rot"}
+
+
+def pad_signals(A) -> np.ndarray:
+    """Rows stored before a signal was appended: missing columns as NaN (unknown)."""
+    A = np.asarray(A, float)
+    if A.ndim == 2 and A.shape[1] < len(SIGNAL_NAMES):
+        A = np.hstack([A, np.full((A.shape[0], len(SIGNAL_NAMES) - A.shape[1]), np.nan)])
+    return A
 
 
 def _swap(n):
@@ -48,7 +60,11 @@ MIRROR_SIGN = np.array([-1.0 if n in NEGATE_ON_MIRROR else 1.0 for n in SIGNAL_N
 
 def mirror_signals(S: np.ndarray) -> np.ndarray:
     S = np.asarray(S)
-    return S[..., MIRROR_IDX] * MIRROR_SIGN[: S.shape[-1]] if S.shape[-1] == len(SIGNAL_NAMES) else S[..., MIRROR_IDX[: S.shape[-1]]]
+    n = S.shape[-1]
+    idx = MIRROR_IDX[:n]
+    if n > len(ANGLE_NAMES) and max(idx) < n:     # today's rows, or rows stored before a signal was appended
+        return S[..., idx] * MIRROR_SIGN[:n]
+    return S[..., idx]
 
 
 def _unit(v):
@@ -98,4 +114,5 @@ def extra_signals(w: np.ndarray) -> np.ndarray:
     cols.append(np.degrees(np.arctan2(np.sum(hip_axis * g, -1), np.linalg.norm(hip_axis, axis=-1))))
     cols.append(np.degrees(np.arctan2(np.sum(sh_axis * g, -1), np.linalg.norm(sh_axis, axis=-1))))
     cols.append(comp(P["nose"] - neck, fwd))
+    cols.append(np.degrees(np.arctan2(np.sum(sh_axis * fwd, -1), np.sum(sh_axis * x, -1))))
     return np.stack(cols, -1).astype(np.float32)

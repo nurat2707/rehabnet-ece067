@@ -24,7 +24,7 @@ import numpy as np
 
 from rehabnet.core.angles import ANGLE_NAMES
 from rehabnet.core.exercises import count_series
-from rehabnet.core.geometry import SIGNAL_NAMES
+from rehabnet.core.geometry import M9_WIDTH, SIGNAL_NAMES, pad_signals
 from rehabnet.core.quality import QualityModel
 from rehabnet.core.reps import LIVE_TAU, RepThresholds, thresholds_from_reps
 from rehabnet.core.scoring import ReferenceModel
@@ -136,7 +136,9 @@ def baseline_from_sessions(sessions: list, exercise: str, side, drop: set | None
 
 
 def _reps(data):
-    return [np.array(r, float) for r in data["reps"]]
+    """The baseline's repetitions; rows saved with the Milestone 9-13 posture signals are padded to today's width."""
+    out = [np.array(r, float) for r in data["reps"]]
+    return [pad_signals(r) if r.ndim == 2 and r.shape[1] >= M9_WIDTH else r for r in out]
 
 
 def model_from_baseline(exercise: str, side, data: dict) -> ReferenceModel:
@@ -150,7 +152,7 @@ def quality_from_baseline(exercise: str, side, data: dict) -> QualityModel | Non
     angles only (no posture signals): they cannot personalise v2 (None; the doctor can set the baseline again)."""
     q = quality_model(exercise)
     reps = _reps(data)
-    if q is None or not reps or reps[0].shape[1] != len(SIGNAL_NAMES):
+    if q is None or not reps or reps[0].shape[1] < len(SIGNAL_NAMES):
         return None
     return q.personalise(reps, side, mode=PERSONAL_MODE)
 
@@ -178,4 +180,4 @@ def session_count_rom(data: dict, exercise: str, side) -> float | None:
 def is_full(data: dict) -> bool:
     """Saved with the posture signals (Milestone 9) - i.e. it also personalises the v2 score."""
     reps = data.get("reps") or []
-    return bool(reps) and len(reps[0][0]) == len(SIGNAL_NAMES)
+    return bool(reps) and len(reps[0][0]) >= M9_WIDTH

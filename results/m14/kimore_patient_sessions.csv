@@ -1,0 +1,7 @@
+exercise,doctor,patient,true,unsure,counted,mean_score,good,top_feedback
+Es1,E_ID11,E_ID7,6,False,6,91.4,6,Good repetition - keep it up! (6)
+Es1,E_ID12,E_ID7,6,False,5,93.4,5,Good repetition - keep it up! (5)
+Es3,E_ID12,E_ID9,5,True,6,75.8,5,Good repetition - keep it up! (5) | Slow down - follow the pace of the demonstration (about 6.6 s per repetition). (1) | Keep your upper body upright - don't lean forward. (1)
+Es4,E_ID1,E_ID2,11,True,11,80.8,8,Good repetition - keep it up! (8) | Slow down - follow the pace of the demonstration (about 4.1 s per repetition). (2) | Follow the movement in the demonstration more closely. (2)
+Es5,E_ID1,E_ID5,6,False,6,19.6,0,Keep your upper body upright - don't lean forward. (6) | Follow the movement in the demonstration more closely. (4) | Keep your left arm still. (2)
+Es5,E_ID1 (posture free),E_ID5,6,False,6,57.4,0,"Follow the movement in the demonstration more closely. (6) | Slow down - follow the pace of the demonstration (about 4.8 s per repetition). (5) | Control the movement - you moved further than in the demonstration (106°, about 56° is enough). (1)"

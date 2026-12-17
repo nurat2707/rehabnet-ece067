@@ -1,0 +1,8 @@
+exercise,doctor,stated,upload,found,usable,counted_on,warnings,self_check_counted,self_check_ok,own_good,own_mean,moving,still,published,publish_error
+Es1,E_ID11,6,200,6,True,right arm + left arm,,6,True,6,93.1,"right arm, left arm, right elbow, right hip, left hip","upper body, right leg",True,
+Es1,E_ID12,5,200,5,True,left arm + right arm,,5,True,5,92.7,"left arm, right arm, left knee, right knee, right elbow",upper body,True,
+Es2,E_ID12,10,200,10,True,upper body (sideways bend) + upper body (forward bend),,11,False,8,73.2,"right arm, left arm, right leg, left elbow","upper body, left knee, right knee, left leg",False,The self-check did not count your own recording correctly - record again before publishing
+Es3,E_ID12,7,200,7,True,upper body (twist),,7,True,7,90.1,"left arm, right arm, right elbow, left elbow, left hip","upper body, right leg",True,
+Es4,E_ID1,10,200,10,True,right hip + upper body (sideways bend),,10,True,10,93.1,right hip,"upper body, left elbow, right elbow, left arm",True,
+Es5,E_ID1,6,200,6,True,right knee + left knee,,6,True,6,93.3,"right knee, left knee, right hip, legs, right leg","upper body, left elbow, right elbow, left arm",True,
+Es5,E_ID1 (posture free),6,200,6,True,right knee + left knee,,6,True,6,93.5,"right knee, left knee, right hip, legs, right leg","upper body, left elbow, right elbow, left arm",True,

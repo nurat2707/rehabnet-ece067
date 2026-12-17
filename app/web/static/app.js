@@ -3,7 +3,7 @@ import { $, api, askConfirm, avatar, bar, barChart, delta, drawer, empty, esc, f
   scoreBand, scoreColor, scorePill, sideText, sparkline, state, toast, FACTOR } from "./ui.js";
 import "./fx.js";
 import { liveView } from "./live.js";
-import { figure, localVideos, recordView } from "./record.js";
+import { deleteExercise, figure, localVideos, recordView } from "./record.js";
 
 const app = $("#app");
 const COLORS = ["#0d7a71", "#155eef", "#b54708", "#7a5af8", "#c11574", "#027a48"];
@@ -361,7 +361,8 @@ function renderAssignments(el, pid, asg) {
     catch (e) { toast(e.message, 5000); }
   }));
   el.querySelectorAll("[data-tog]").forEach((b) => (b.onclick = async () => {
-    await api(`/api/assignments/${b.dataset.tog}`, { method: "PATCH", body: { active: b.dataset.act !== "true" } });
+    try { await api(`/api/assignments/${b.dataset.tog}`, { method: "PATCH", body: { active: b.dataset.act !== "true" } }); }
+    catch (e) { toast(e.message, 5000); return; }
     patientView(pid, "ex");
   }));
 }
@@ -621,9 +622,9 @@ function recordingCard(cx, r, idx) {
   const { reps } = repTimes(an);
   const title = r.kind === "mistake" ? `Typical mistake` : idx === 0 ? "Main recording" : "Extra camera view - not used";
   return `<section class="panel mt"><div class="panel-head"><div><h3 style="margin:0">${title}</h3>${r.kind === "mistake" ? `<div class="small muted">“${esc(r.text)}”</div>` : ""}</div>
-    <div class="row">${an.ok ? '<span class="badge good">' + icon("check", "sm") + "Usable</span>" : '<span class="badge warn">' + icon("alert", "sm") + "Check</span>"}<button class="btn small ghost" data-delrec="${r.id}" aria-label="Delete recording">${icon("trash", "sm")}</button></div></div>
+    <div class="row">${an.ok ? '<span class="badge good">' + icon("check", "sm") + "Usable</span>" : '<span class="badge warn">' + icon("alert", "sm") + "Check</span>"}${idx === 0 && cx.status !== "draft" ? "" : `<button class="btn small ghost" data-delrec="${r.id}" data-main="${idx === 0 ? 1 : 0}" aria-label="Delete recording">${icon("trash", "sm")}</button>`}</div></div>
     <div class="panel-body rv" data-rid="${r.id}">
-    <div class="row small" style="gap:1.2rem"><span><span class="muted">Found</span> <b class="num">${an.n_found}</b>${r.n_stated ? ` <span class="muted">of ${r.n_stated} stated</span>` : ""}</span><span><span class="muted">Length</span> <b class="num">${an.seconds || "?"} s</b></span>${an.main_text ? `<span><span class="muted">Counted on</span> <b>${esc(an.main_text.join(" + "))}</b></span>` : ""}</div>
+    <div class="row small" style="gap:1.2rem"><span><span class="muted">Found</span> <b class="num">${an.n_found}</b>${r.n_stated ? ` <span class="muted">of ${r.n_stated} stated</span>` : ""}${idx === 0 && cx.status !== "draft" ? "" : ` <button class="btn small ghost" data-count="${r.id}" data-n="${r.n_stated || an.n_found}" data-found="${an.n_found}">${icon("edit", "sm")}Change the number</button>`}</span><span><span class="muted">Length</span> <b class="num">${an.seconds || "?"} s</b></span>${an.main_text ? `<span><span class="muted">Counted on</span> <b>${esc(an.main_text.join(" + "))}</b></span>` : ""}</div>
     ${an.gates.map((g) => `<div class="alert ${g.ok ? "info" : "warn"} mt-s">${icon(g.ok ? "info" : "alert", "sm")}<span>${esc(g.text)}</span></div>`).join("")}
     <div class="rv-media mt hide"><video playsinline muted preload="auto"></video><span class="rv-now badge"></span></div>
     <div class="mt">${traceChart(an, inc)}</div>
@@ -723,6 +724,10 @@ function wireReview(box, r) {
   };
 }
 
+const CHECK_LABELS = [["range", "How far they move"], ["trunk", "Upper-body posture (lean, level hips and shoulders)"],
+  ["still", "Joints you kept still stay still"], ["tempo", "Pace (seconds per repetition)"], ["symmetry", "Both sides move evenly"],
+  ["path", "The movement follows your demonstration"]];
+
 async function customView(cid) {
   const cx = await api(`/api/custom_exercises/${cid}`);
   const rep = cx.report, recs = cx.recordings || [];
@@ -736,14 +741,15 @@ async function customView(cid) {
     sub: `${esc(REGION_TEXT[cx.region])} · ${cx.sided ? `one side (demonstrated with the ${cx.side === "l" ? "left" : "right"})` : "both sides"} · camera ${esc(cx.view)}${cx.assignments ? ` · prescribed ${cx.assignments}×` : ""}`,
     actions: `${cx.built ? `<a class="btn secondary" href="#/try/${cx.key}">${icon("play", "sm")}Try it live</a>` : ""}
       ${cx.status === "draft" ? `<button class="btn" id="pub" ${cx.built ? "" : "disabled"}>${icon("upload", "sm")}Publish</button>` : ""}
-      ${cx.status === "archived" ? `<button class="btn secondary" id="unarch">${icon("refresh", "sm")}Restore</button>` : ""}` })}
+      ${cx.status === "archived" ? `<button class="btn secondary" id="unarch">${icon("refresh", "sm")}Restore</button>` : ""}
+      <button class="btn danger-outline" id="del">${icon("trash", "sm")}Delete exercise</button>` })}
   ${stepper(cur, done)}
   <div class="split">
     <div>
       <section class="panel"><div class="panel-head"><h2>Recordings</h2><div class="row">
         ${correct.length ? "" : `<a class="btn small" href="#/custom/${cid}/record/correct">${icon("record", "sm")}Record the exercise</a>`}
         ${correct.length ? `<a class="btn small secondary" href="#/custom/${cid}/record/mistake">${icon("flag", "sm")}Record a typical mistake</a>` : ""}</div></div>
-        ${recs.length ? `<div class="panel-body small muted" style="padding-top:14px;padding-bottom:14px">A recorded mistake lets the system tell the patient your correction in your words. To record the exercise again, delete the main recording first.</div>`
+        ${recs.length ? `<div class="panel-body small muted" style="padding-top:14px;padding-bottom:14px">A recorded mistake lets the system tell the patient your correction in your words. ${cx.status === "draft" ? "To record the exercise again, delete the main recording first." : "To record the exercise again, delete it (top right) and create it again - patients' past sessions stay in their history."}</div>`
           : empty("No recording yet", "Record yourself doing the exercise to build it.", { ic: "record", action: `<a class="btn" href="#/custom/${cid}/record/correct">Record the exercise</a>` })}</section>
       ${recs.map((r) => recordingCard(cx, r, correct.indexOf(r))).join("")}
     </div>
@@ -758,9 +764,12 @@ async function customView(cid) {
       ${cx.built ? `<section class="panel"><div class="panel-head"><h2>Demonstration</h2><span class="hint">what patients see</span></div><div class="ex-media" id="fig" style="border-radius:0 0 12px 12px"></div></section>` : ""}
       <section class="panel"><div class="panel-head"><h2>Settings</h2></div><div class="panel-body">
         <label style="margin-top:0">Form-check strictness</label><div class="seg" id="strict">${["lenient", "normal", "strict"].map((k) => `<button data-v="${k}" class="${cx.strictness === k ? "on" : ""}">${k[0].toUpperCase() + k.slice(1)}</button>`).join("")}</div>
+        <label class="mt">What patients must do like you</label>
+        <div class="help" style="margin-top:0">Untick what may differ, e.g. upper-body lean if patients can squat in their own style. Their repetitions are still counted.</div>
+        <div class="mt-s" id="checks" style="display:grid;gap:6px">${CHECK_LABELS.map(([k, t]) => `<label class="check small"><input type="checkbox" value="${k}" ${(cx.checks_off || []).includes(k) ? "" : "checked"}> ${t}</label>`).join("")}</div>
         <label class="check mt"><input type="checkbox" id="shared" ${cx.shared ? "checked" : ""}> Share with the other doctors once published</label>
         <div class="divider"></div>
-        <div class="row">${cx.status === "published" ? `<button class="btn small secondary" id="arch">${icon("archive", "sm")}Archive</button>` : ""}${!cx.sessions ? `<button class="btn small danger-outline" id="del">${icon("trash", "sm")}Delete</button>` : ""}</div></div></section>
+        <div class="row">${cx.status === "published" ? `<button class="btn small secondary" id="arch">${icon("archive", "sm")}Archive</button>` : ""}</div></div></section>
       <section class="panel"><div class="panel-head"><h2>Learning from your judgements</h2></div><div class="panel-body">
         <p class="small" style="margin-top:0">Subtle mistakes need examples. Mark patients' repetitions correct or incorrect in their sessions; with ${L.needed?.reps ?? 40} judged (${L.needed?.incorrect ?? 10} incorrect, ${L.needed?.patients ?? 2} patients) the form check is trained on them.</p>
         <div class="progress mt-s"><span style="width:${Math.min(100, Math.round(100 * (L.labelled || 0) / (L.needed?.reps || 40)))}%"></span></div>
@@ -774,20 +783,50 @@ async function customView(cid) {
   const act = (id, fn) => { const el = $(id); if (el) el.onclick = async () => { el.disabled = true; try { await fn(); } catch (e) { toast(e.message, 5000); } el.disabled = false; }; };
   act("#build", async () => { toast("Building and checking - this takes a few seconds…", 6000); await api(`/api/custom_exercises/${cid}/build`, { method: "POST" }); toast("Built and checked"); reload(); });
   act("#pub", async () => { await api(`/api/custom_exercises/${cid}/publish`, { method: "POST" }); toast("Published - you can now prescribe it"); reload(); });
-  act("#arch", async () => { if (!confirm("Archive this exercise? Its prescriptions are stopped.")) return; await api(`/api/custom_exercises/${cid}/archive`, { method: "POST" }); reload(); });
-  act("#unarch", async () => { await api(`/api/custom_exercises/${cid}/unarchive`, { method: "POST" }); reload(); });
-  act("#del", async () => {
-    const ok = await askConfirm({ title: "Delete this exercise?", text: `Its recordings and models are deleted${cx.assignments ? `, and it is removed from ${cx.assignments} patient program${cx.assignments > 1 ? "s" : ""}` : ""}. This cannot be undone.`, yes: "Delete exercise" });
+  act("#arch", async () => {
+    const ok = await askConfirm({ title: "Archive this exercise?", danger: false, ic: "archive", yes: "Archive",
+      text: `Patients can no longer do it${cx.assignments ? `: it is paused in ${cx.assignments} patient program${cx.assignments > 1 ? "s" : ""}` : ""}. Restore it to resume it.` });
     if (!ok) return;
-    await api(`/api/custom_exercises/${cid}`, { method: "DELETE" }); toast("Exercise deleted"); location.hash = "#/library";
+    await api(`/api/custom_exercises/${cid}/archive`, { method: "POST" }); toast("Archived"); reload();
   });
+  act("#unarch", async () => {
+    const r = await api(`/api/custom_exercises/${cid}/unarchive`, { method: "POST" });
+    toast(r.status === "published" ? `Restored${r.assignments ? ` - back in ${r.assignments} patient program${r.assignments > 1 ? "s" : ""}` : ""}` : "Restored as a draft - record it again", 5000);
+    reload();
+  });
+  act("#del", () => deleteExercise(cx));
   act("#train", async () => { const r = await api(`/api/custom_exercises/${cid}/train`, { method: "POST" }); toast(`Trained on ${r.reps} judged repetitions`); reload(); });
   app.querySelectorAll("#strict [data-v]").forEach((b) => (b.onclick = async () => {
     try { await api(`/api/custom_exercises/${cid}`, { method: "PATCH", body: { strictness: b.dataset.v } }); toast("Strictness saved"); reload(); } catch (ex) { toast(ex.message); }
   }));
+  app.querySelectorAll("#checks input").forEach((c) => (c.onchange = async () => {
+    const off = [...app.querySelectorAll("#checks input")].filter((x) => !x.checked).map((x) => x.value);
+    try { await api(`/api/custom_exercises/${cid}`, { method: "PATCH", body: { checks_off: off } }); toast(cx.built ? "Saved - the form check was rebuilt" : "Saved"); reload(); }
+    catch (ex) { toast(ex.message, 5000); c.checked = !c.checked; }
+  }));
   $("#shared").onchange = async (e) => { await api(`/api/custom_exercises/${cid}`, { method: "PATCH", body: { shared: e.target.checked } }); toast("Saved"); };
+  app.querySelectorAll("[data-count]").forEach((b) => (b.onclick = () => {
+    const found = +b.dataset.found;
+    const m = modal(`<h2 style="margin:0 0 6px">How many repetitions did you do?</h2>
+      <p class="muted small" style="margin:0 0 12px">The recording is analysed again with this number: it decides which movement is counted. ${found ? `The analysis found ${found}.` : ""}</p>
+      <input type="number" min="1" max="60" value="${b.dataset.n}" id="newn" style="max-width:120px">
+      <div class="row" style="justify-content:flex-end;margin-top:18px"><button class="btn secondary" data-close>Cancel</button><button class="btn" id="saven">Analyse again</button></div>`);
+    const inp = m.el.querySelector("#newn"); inp.focus(); inp.select();
+    m.el.querySelector("#saven").onclick = async () => {
+      const n = Math.round(+inp.value);
+      if (!(n >= 1 && n <= 60)) { inp.focus(); return; }
+      m.el.querySelector("#saven").disabled = true;
+      try {
+        const r = await api(`/api/custom_exercises/${cid}/recordings/${b.dataset.count}/count`, { method: "POST", body: { n_reps: n } });
+        m.close(); toast(r.analysis.n_found === n ? `Found ${n} repetitions - build again to apply` : `Found ${r.analysis.n_found} of ${n} - check the repetitions`, 5000); reload();
+      } catch (e) { m.close(); toast(e.message, 6000); }
+    };
+  }));
   app.querySelectorAll("[data-delrec]").forEach((b) => (b.onclick = async () => {
-    if (!confirm("Delete this recording?")) return;
+    const main = b.dataset.main === "1";
+    const ok = await askConfirm({ title: "Delete this recording?", yes: "Delete recording", ic: "trash",
+      text: main ? "The exercise will need to be recorded and built again before it can be used." : "" });
+    if (!ok) return;
     try { await api(`/api/custom_exercises/${cid}/recordings/${b.dataset.delrec}`, { method: "DELETE" }); reload(); } catch (e) { toast(e.message, 5000); }
   }));
   app.querySelectorAll("[data-inc]").forEach((b) => (b.onchange = async () => {

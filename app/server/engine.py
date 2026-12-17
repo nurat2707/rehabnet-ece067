@@ -20,6 +20,7 @@ from dataclasses import dataclass, field
 import numpy as np
 
 from rehabnet.core.angles import ANGLE_NAMES, angle_matrix, to_common
+from rehabnet.core.custom import display_subs, match_features
 from rehabnet.core.exercises import count_value, get_exercise, resolve, side_cue
 from rehabnet.core.feedback import feedback, session_summary
 from rehabnet.core.geometry import SIGNAL_NAMES, extra_signals
@@ -40,7 +41,11 @@ def custom_models(key: str) -> dict:
     thresholds, counter}}, 'quality': ...}."""
     ck = "custom:" + key
     if ck not in _CACHE:
-        _CACHE[ck] = pickle.load(open(os.path.join(CUSTOM_DIR, key + ".pkl"), "rb"))
+        m = pickle.load(open(os.path.join(CUSTOM_DIR, key + ".pkl"), "rb"))
+        from rehabnet.core.custom import widen_reference
+        for r in m.get("refs", {}).values():          # models built before Milestone 14 too
+            widen_reference(r["model"])
+        _CACHE[ck] = m
     return _CACHE[ck]
 
 
@@ -166,6 +171,10 @@ def half_rep_fraction(exercise: str) -> float:
 
 
 HALF_REP_MIN_PREV = 3       # the patient's usual movement is known after 3 full repetitions
+# a doctor-created exercise: a repetition is unlike it when a joint the doctor kept still moves > 50 deg more, or the
+# movement profile has cosine < 0.6; 3 in a row are not counted (scripts/m14_wrong_exercise_eval.py: 0 of 898 real
+# repetitions of other people taken back, 43 % of other exercises' repetitions)
+MISMATCH_DEG, MISMATCH_COS, MISMATCH_RUN = 50.0, 0.6, 3
 BIGGER = {"arm_abduction": "Raise your arm higher", "leg_abduction": "Lift your leg further out to the side",
           "squat": "Squat deeper", "lunge": "Sink lower into the lunge",
           "pushup_table": "Bend your elbows more to bring your chest closer", "arm_vw": "Pull your elbows further down into the W"}
@@ -239,6 +248,8 @@ class LiveSession(FrameResampler):
     full_roms: list = field(default_factory=list)         # movement size of this session's full repetitions
     _hidden_msg_t: float = -1e12
     wrong_side_hints: int = 0                             # times the patient was told to use the prescribed side
+    not_counted: int = 0                                  # repetitions taken back: not the recorded exercise
+    _matches: list = field(default_factory=list)          # per scored repetition: unlike the recorded exercise?
 
     def __post_init__(self):
         ex = get_exercise(self.exercise)
@@ -298,9 +309,9 @@ class LiveSession(FrameResampler):
         self.angles.append(row)
         a = row[:NA]
         if self._sides is None:
-            x = count_value(self.exercise, a, self.side)
+            x = count_value(self.exercise, row, self.side)
         else:   # whichever side is further into the movement (the counter's direction: up or down towards the peak)
-            xs = [count_value(self.exercise, a, s) for s in self._sides]
+            xs = [count_value(self.exercise, row, s) for s in self._sides]
             x = max(xs) if self.counter.th.sign > 0 else min(xs)
         self.count_signal.append(x)
         events = []
@@ -310,18 +321,19 @@ class LiveSession(FrameResampler):
         if rep is not None:
             self._last_main_end, self._other_unmatched = rep.end, 0
         if self._other is not None:
-            events += self._watch_other_side(a, len(self.angles) - 1)
+            events += self._watch_other_side(row, len(self.angles) - 1)
         if rep is not None:
             self._waiting.append(rep)
-            events.append(dict(type="rep_counted", count=self.counter.count, target=self.target_reps,
+            events.append(dict(type="rep_counted", count=self.counter.count - self.not_counted, target=self.target_reps,
                                progress=float(np.clip(rep.peak_progress, 0, 1.5))))
         t = len(self.angles) - 1
         done = [r for r in self._waiting if self.counter._pending is not r or t - r.end >= 15]
         for r in done:
             self._waiting.remove(r)
             events.append(self._score(r))
+            events += self._check_exercise()
         # live progress of the current movement (0 = rest, 1 = reference peak), for the on-screen gauge
-        events.append(dict(type="tick", count=self.counter.count,
+        events.append(dict(type="tick", count=self.counter.count - self.not_counted,
                            progress=float(np.clip(self.counter.th.progress(self.counter._ema if self.counter._ema is not None else x), -0.2, 1.5))))
         return events
 
@@ -413,29 +425,63 @@ class LiveSession(FrameResampler):
             msgs = [dict(code="half_rep", severity=2, text=text)] + [m for m in msgs if m.get("severity", 0) > 0 and m["text"] != text][:1]
         f = out["factors"]
         self.segments.append(np.round(seg, 3).tolist())   # joint angles + posture signals (baseline, Milestone 9)
-        sub = dict(out["sub"])
+        # a doctor-created exercise: the rows are shown against a spread that allows for other people (Milestone 14)
+        sub = dict(display_subs(self.model, f) or out["sub"]) if get_exercise(self.exercise).custom else dict(out["sub"])
         if self.quality is not None:
             sub = {"form": score, **sub}     # the v2 posture check: what the repetition score is based on
-        res = dict(n=len(self.results) + 1, score=round(score, 1),
+        res = dict(n=len(self.results) - self.not_counted + 1, score=round(score, 1),
                    sub={k: (None if v is None else round(v, 1)) for k, v in sub.items()},
                    feedback=msgs, duration=round(len(seg) / RATE, 2),
                    rom={k: round(float(v), 1) for k, v in f.get("_rom", {}).items()},
                    ref_rom={k: round(float(v), 1) for k, v in f.get("_ref_rom", {}).items()},
                    start=a, end=b)
         self.results.append(res)
+        self._matches.append(self._is_other_exercise(seg))
         return dict(type="rep_scored", **res)
+
+    # -------------------------------------------------------------- a doctor-created exercise: is it the same one?
+    def _is_other_exercise(self, seg) -> bool:
+        """The repetition moved a joint the doctor kept still far more (> MISMATCH_DEG) or its movement profile is
+        unlike the doctor's (< MISMATCH_COS) - scripts/m14_wrong_exercise_eval.py. Built-in exercises: never."""
+        if not get_exercise(self.exercise).custom or self.quality is None:
+            return False
+        f = match_features(self.quality, seg, self.side)
+        return bool(f) and (f["unexpected"] > MISMATCH_DEG or f["profile_cos"] < MISMATCH_COS)
+
+    def _check_exercise(self) -> list[dict]:
+        """MISMATCH_RUN repetitions in a row unlike the recorded exercise (and any that follow): not counted, and
+        the patient is told. One alone never: real repetitions of other people sometimes are."""
+        run = []                                           # the latest repetitions unlike the exercise, newest first
+        for r, m in zip(reversed(self.results), reversed(self._matches)):
+            if not m:
+                break
+            run.append(r)
+        drop = [r for r in reversed(run) if not r.get("not_counted")] if len(run) >= MISMATCH_RUN else []
+        if not drop:
+            return []
+        for r in drop:
+            r["not_counted"] = True
+        self.not_counted += len(drop)
+        return [dict(type="not_this_exercise", count=self.counter.count - self.not_counted, removed=[r["n"] for r in drop],
+                     name=get_exercise(self.exercise).name)]
 
     # -------------------------------------------------------------- end
     def finish(self) -> dict:
         for r in list(self._waiting):
             self._score(r)
+            self._check_exercise()
         self._waiting.clear()
-        full = [dict(score=r["score"], sub=r["sub"]) for r in self.results]
-        summ = session_summary(full, [r["duration"] for r in self.results]) if self.results else dict(reps=0)
+        kept = [i for i, r in enumerate(self.results) if not r.get("not_counted")]
+        results = [self.results[i] for i in kept]
+        segments = [self.segments[i] for i in kept if i < len(self.segments)]
+        full = [dict(score=r["score"], sub=r["sub"]) for r in results]
+        summ = session_summary(full, [r["duration"] for r in results]) if results else dict(reps=0)
+        if self.not_counted:
+            summ["not_counted"] = self.not_counted
         A = np.array(self.angles) if self.angles else np.zeros((0, len(ANGLE_NAMES)))
         ex = get_exercise(self.exercise)
         keys = [resolve(k, self.side) for k in ex.key_angles]
         trace = {k: np.round(A[::2, ANGLE_NAMES.index(k)], 1).tolist() for k in keys} if len(A) else {}
-        return dict(summary=summ, reps=self.results, trace=trace, trace_rate=RATE / 2, segments=self.segments,
+        return dict(summary=summ, reps=results, trace=trace, trace_rate=RATE / 2, segments=segments,
                     angle_names=ANGLE_NAMES, signal_names=SIGNAL_NAMES,
                     duration_s=round(len(self.angles) / RATE, 1))

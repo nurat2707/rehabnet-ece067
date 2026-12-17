@@ -2,7 +2,7 @@
 // WebSocket -> repetition count, score and feedback back from the server.
 import { api, askConfirm, esc, icon, pageHead, scoreBg, scoreColor, scorePill, sideText, state, toast, FACTOR } from "./ui.js";
 import { celebrate } from "./fx.js";
-import { brightness, cameraView, detect, draw, framing, loadPose, poseInfo, poseModel, visibility, PART_JOINTS } from "./pose.js";
+import { brightness, cameraView, detect, draw, eachVideoFrame, framing, loadPose, overlayPacer, poseInfo, poseModel, visibility, PART_JOINTS } from "./pose.js";
 
 // one pose for the server: world landmarks (metres) + how well each landmark is seen (see pose.js visibility)
 const frameMsg = (t, res, view) => JSON.stringify({ type: "frame", t, view,
@@ -106,7 +106,8 @@ export async function liveView(root, opts) {
       root.querySelector("#setup").classList.remove("hide");
       return;
     }
-    cv.width = vid.videoWidth; cv.height = vid.videoHeight;
+    // the skeleton overlay: at most 960 px wide (a full-HD overlay cost more than the pose model on some devices)
+    { const k = Math.min(1, 960 / (vid.videoWidth || 960)); cv.width = Math.round(vid.videoWidth * k); cv.height = Math.round(vid.videoHeight * k); }
     ws = new WebSocket((location.protocol === "https:" ? "wss://" : "ws://") + location.host + "/ws/session");
     ws.onopen = () => ws.send(JSON.stringify({ type: "start", assignment_id: assignment?.id, exercise: exKey, side: sd, target: tgt, source: kind === "camera" ? "camera" : "video" }));
     ws.onmessage = (ev) => onEvent(JSON.parse(ev.data));
@@ -142,6 +143,11 @@ export async function liveView(root, opts) {
       if (count === tgt) { say("Well done, that was your last repetition."); showMsg("Target reached! You can finish the session.", 5000); }
     } else if (e.type === "rep_scored") {
       addRep(e);
+    } else if (e.type === "not_this_exercise") {
+      count = e.count; root.querySelector("#count").textContent = count; root.querySelector("#hudCount").textContent = count;
+      e.removed.forEach((n) => root.querySelector(`#reps .rep-item[data-n="${n}"]`)?.remove());
+      const t = `That doesn't look like ${e.name} - follow the demonstration. Those ${e.removed.length > 1 ? `${e.removed.length} repetitions were` : "repetition was"} not counted.`;
+      showMsg(t, 6000); say(t);
     } else if (e.type === "side") {
       showMsg(`Detected your ${sideText(e.side)} side.`, 3000);
       root.querySelector("#sideLbl").textContent = `(${sideText(e.side)} side)`;
@@ -166,7 +172,7 @@ export async function liveView(root, opts) {
     const ls = root.querySelector("#lastScore");
     ls.innerHTML = `<span class="score-chip" style="background:${scoreBg(r.score)};color:${scoreColor(r.score)}">${Math.round(r.score)}</span>`;
     root.querySelector("#lastFb").innerHTML = r.feedback.map((m) => `<div>${esc(m.text)}</div>`).join("");
-    root.querySelector("#reps").insertAdjacentHTML("afterbegin", `<div class="rep-item"><span class="score-chip" style="background:${scoreBg(r.score)};color:${scoreColor(r.score)}">${Math.round(r.score)}</span><div class="small"><b>Rep ${r.n}</b> · ${r.duration.toFixed(1)} s<br>${esc(fb.text)}</div></div>`);
+    root.querySelector("#reps").insertAdjacentHTML("afterbegin", `<div class="rep-item" data-n="${r.n}"><span class="score-chip" style="background:${scoreBg(r.score)};color:${scoreColor(r.score)}">${Math.round(r.score)}</span><div class="small"><b>Rep ${r.n}</b> · ${r.duration.toFixed(1)} s<br>${esc(fb.text)}</div></div>`);
     if (fb.code !== "good") {
       showMsg(fb.text, 4000); say(fb.text);
       const part = Object.keys(PART_JOINTS).sort((a, b) => b.length - a.length).find((p) => fb.text.toLowerCase().includes(p));
@@ -174,23 +180,20 @@ export async function liveView(root, opts) {
     } else if (r.n % 3 === 0) { say("Good"); }
   }
 
-  // A video file is analysed frame by frame (seek -> detect -> next), 15 frames per second of video. This gives the
-  // same result on any device and even when the browser throttles a background page.
+  // A video file is analysed at 15 poses per second of video, in order, whatever the device's speed: the video
+  // plays (slowed down when needed) and a pose is taken every 1/15 s of it (pose.js eachVideoFrame).
   async function stepVideo() {
-    const step = 1 / 15;
-    vid.pause();
-    let t = 0;
-    const seek = (to) => new Promise((ok) => { vid.onseeked = () => ok(); vid.currentTime = to; });
-    while (running && t < vid.duration) {
-      await seek(t);
+    const pace = overlayPacer();
+    let hidden = false;
+    await eachVideoFrame(vid, 1 / 15, (t) => {
       const t0 = performance.now();
       const res = detect(vid);
       detectMs = 0.9 * detectMs + 0.1 * (performance.now() - t0); frames++;
-      draw(ctx, res?.img, cv.width, cv.height, performance.now() < highlightUntil ? highlight : null);
+      if (pace(t0)) draw(ctx, res?.img, cv.width, cv.height, performance.now() < highlightUntil ? highlight : null);
+      else if (pace.off() && !hidden) { hidden = true; ctx.clearRect(0, 0, cv.width, cv.height); }
       if (ws && ws.readyState === 1) ws.send(frameMsg(t * 1000, res, res ? cameraView(res.world).view : null));
-      if (frames % 15 === 0) root.querySelector("#perf").textContent = `Video ${Math.round(t)} / ${Math.round(vid.duration)} s analysed · pose ${detectMs.toFixed(0)} ms/frame`;
-      t += step;
-    }
+      if (frames % 15 === 0) root.querySelector("#perf").textContent = `Video ${Math.round(t)} / ${Math.round(vid.duration)} s analysed · pose ${detectMs.toFixed(0)} ms/frame${vid.playbackRate < 0.95 ? ` · playing at ${Math.round(vid.playbackRate * 100)}%` : ""}${hidden ? " · skeleton hidden so the analysis keeps up" : ""}`;
+    }, () => running);
     if (running) finish();
   }
 
@@ -272,11 +275,12 @@ export async function liveView(root, opts) {
 
   function showSummary(s) {
     stopMedia();
+    if (!document.body.contains(root) || !root.querySelector("#setup")) return;   // the page was left: already saved
     msgEl.classList.add("hide");
     const box = document.createElement("section");
     box.className = "panel mt";
     if (!s.reps) {
-      box.innerHTML = `<div class="panel-body">${'<div class="empty"><div class="icon-wrap">' + icon("info") + '</div><h3>No repetitions recorded</h3><p class="small">Nothing was saved. Check that the camera sees your whole body and try again.</p>'}<a class="btn mt" href="${back}">Back</a></div></div>`;
+      box.innerHTML = `<div class="panel-body">${'<div class="empty"><div class="icon-wrap">' + icon("info") + '</div><h3>No repetitions recorded</h3><p class="small">Nothing was saved. ' + (s.not_counted ? `The ${s.not_counted} movement${s.not_counted > 1 ? "s" : ""} seen did not look like this exercise - follow the demonstration.` : "Check that the camera sees your whole body and try again.") + '</p>'}<a class="btn mt" href="${back}">Back</a></div></div>`;
     } else {
       const f = s.factors || {};
       box.innerHTML = `<div class="panel-head"><h2>${icon("check-circle")} Session complete</h2>${scorePill(s.mean_score)}</div><div class="panel-body">

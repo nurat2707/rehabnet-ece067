@@ -1,8 +1,8 @@
 // Recording a doctor-created exercise (Milestone 8): camera (or a video file) -> MediaPipe in the browser -> the 3-D
 // body landmarks of every frame are uploaded when the doctor stops. As for patients, the video never leaves the
 // device. Also: the animated figure used as the demonstration of a custom exercise.
-import { api, esc, icon, pageHead, toast } from "./ui.js";
-import { cameraView, detect, draw, framing, loadPose, poseInfo, visibility } from "./pose.js";
+import { api, askConfirm, esc, icon, pageHead, toast } from "./ui.js";
+import { cameraView, detect, draw, eachVideoFrame, loadPose, overlayPacer, poseInfo, visibility } from "./pose.js";
 
 // Videos of the doctor's recordings, kept only in this browser tab (never uploaded) for the review screen:
 // recording id -> { url, mirror, saved }. The landmark times are on the same clock as the video (0 = start).
@@ -19,6 +19,35 @@ function startVideoRecorder(stream) {
     rec.start(1000);
     return rec;
   } catch { return null; }
+}
+
+// Delete a doctor-created exercise (from its page or its recording page). Always possible: prescriptions,
+// recordings, models and baselines go; sessions patients already did stay in their history under its name.
+export async function deleteExercise(cx) {
+  const parts = ["Its recordings and models are deleted"];
+  if (cx.assignments) parts.push(`it is removed from ${cx.assignments} patient program${cx.assignments > 1 ? "s" : ""}`);
+  let text = parts.join(", ") + ".";
+  if (cx.sessions) text += cx.sessions > 1 ? ` The ${cx.sessions} sessions patients already did stay in their history.` : " The session a patient already did stays in their history.";
+  const ok = await askConfirm({ title: `Delete “${cx.name}”?`, text: text + " This cannot be undone.", yes: "Delete exercise", ic: "trash" });
+  if (!ok) return false;
+  try { await api(`/api/custom_exercises/${cx.id}`, { method: "DELETE" }); }
+  catch (e) { toast(e.message, 5000); return false; }
+  toast("Exercise deleted");
+  location.hash = "#/library";
+  return true;
+}
+
+// Is the part of the body the exercise is recorded for in the picture? (landmarks inside the picture and seen)
+const REGION_NEEDS = {
+  arms: [11, 12, 13, 14, 15, 16, 23, 24], legs: [11, 12, 23, 24, 25, 26, 27, 28], trunk: [11, 12, 23, 24],
+  whole: [11, 12, 13, 14, 15, 16, 23, 24, 25, 26, 27, 28],
+};
+const REGION_WORDS = { arms: "your arms and hips", legs: "your whole legs, including your feet", trunk: "your shoulders and hips", whole: "your whole body, including your feet" };
+function inView(img, region) {
+  return (REGION_NEEDS[region] || REGION_NEEDS.whole).every((i) => {
+    const p = img[i];
+    return (p.visibility ?? 1) > 0.5 && p.x > 0.01 && p.x < 0.99 && p.y > 0.01 && p.y < 0.99;
+  });
 }
 
 const EDGES = [[11, 12], [11, 13], [13, 15], [12, 14], [14, 16], [11, 23], [12, 24], [23, 24], [23, 25], [25, 27], [24, 26], [26, 28], [27, 31], [28, 32], [0, 11], [0, 12]];
@@ -58,7 +87,8 @@ export function recordView(root, { cx, kind, planned = 8, onDone, stepper = "" }
   ${pageHead({ crumbs: [["Exercise library", "#/library"], [cx.name, `#/custom/${cx.id}`], [mistake ? "Record a mistake" : "Record"]],
     title: mistake ? "Record a typical mistake" : `Record: ${esc(cx.name)}`,
     sub: mistake ? "Show the mistake the way patients make it, and write the correction they should hear." : "Your repetitions become the reference for your patients.",
-    actions: `<a class="btn secondary" href="#/custom/${cx.id}">${icon("chevron-left", "sm")}Back</a>` })}
+    actions: `<a class="btn secondary" href="#/custom/${cx.id}">${icon("chevron-left", "sm")}Back</a>
+      <button class="btn danger-outline" id="delx">${icon("trash", "sm")}Delete exercise</button>` })}
   ${stepper}
   <div class="live">
     <div>
@@ -69,6 +99,7 @@ export function recordView(root, { cx, kind, planned = 8, onDone, stepper = "" }
           <li>${icon("camera")}<span>Place the camera ${cx.view === "45°" ? "at about <b>45°</b> to you" : "<b>in front of you</b>"}, 2–3 m away, so it sees your <b>whole body</b>. Good, even light.</span></li>
           <li>${icon(mistake ? "flag" : "activity")}<span>${mistake ? "Do the exercise <b>with the mistake</b> you want the system to recognise, the way a patient typically makes it" : `Do <b>${planned} slow, correct repetitions</b>${cx.sided ? ` with your <b>${cx.side === "l" ? "left" : "right"}</b> side` : ""}, exactly as you want your patients to do them`}.</span></li>
           <li>${icon("clock")}<span>Start and end at the starting position, and <b>pause briefly there between repetitions</b> - this is how the repetitions are found.</span></li>
+          <li>${icon("record")}<span><b>On your own?</b> Click Start, then step back: recording starts by itself when the camera sees you (with a spoken countdown), and stops by itself when you walk back to the laptop.</span></li>
         </ul></div>
         <div class="panel-foot row"><button class="btn big" id="cam">${icon("camera", "sm")}Use the camera</button>
           <label class="btn secondary" style="margin:0">${icon("upload", "sm")}Use a video file<input type="file" id="file" accept="video/*" class="hide"></label></div>
@@ -81,6 +112,7 @@ export function recordView(root, { cx, kind, planned = 8, onDone, stepper = "" }
         <label style="margin-top:0">Repetitions you ${mistake ? "will do" : "did"}</label><input type="number" id="nreps" min="${mistake ? 0 : 1}" max="60" value="${mistake ? 5 : planned}">
         <div class="help">Used to check that every repetition was found.</div>
         ${mistake ? `<label>What should the patient hear?</label><textarea id="mtext" rows="3" maxlength="300" placeholder="e.g. Keep your back straight - don't round it."></textarea>` : ""}</div></section>
+      <div class="alert warn hide" id="view"></div>
       <button class="btn big block hide" id="go">${icon("record", "sm")}Start recording</button>
       <button class="btn danger big block hide" id="stop">${icon("check", "sm")}Stop and analyse</button>
       <div class="xs subtle" id="perf"></div>
@@ -89,7 +121,16 @@ export function recordView(root, { cx, kind, planned = 8, onDone, stepper = "" }
   const $ = (s) => root.querySelector(s);
   const vid = $("#vid"), cv = $("#cv"), ctx = cv.getContext("2d"), msg = $("#msg");
   let stream = null, frames = [], recording = false, source = "camera", t0 = 0, n = 0, okFrames = 0, last = 0, lastMsg = 0, fpsT = 0, fpsN = 0, fps = 0;
-  let videoRec = null, fileUrl = null;
+  let videoRec = null, fileUrl = null, seenSince = 0, busy = false;
+  // hands-free for a doctor recording alone: "waiting" = Start was clicked, recording begins by itself once the
+  // camera sees the body part (then a spoken 5-4-3-2-1); "recording" stops by itself when they leave the picture
+  // (walking back to the laptop) - the walk is cut off
+  let phase = "idle", outSince = 0, lastIn = 0, autoStopped = false;
+  const say = (text) => {
+    if (!("speechSynthesis" in window)) return;
+    speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(text); u.rate = 1.05; speechSynthesis.speak(u);
+  };
+  const need = REGION_WORDS[cx.region] || REGION_WORDS.whole;
   const show = (t, ms = 3500) => { msg.textContent = t; msg.classList.remove("hide"); clearTimeout(msg._h); if (ms) msg._h = setTimeout(() => msg.classList.add("hide"), ms); };
   const world = (res) => res ? res.world.map((p) => [+p.x.toFixed(4), +p.y.toFixed(4), +p.z.toFixed(4)]) : null;
   // one pose for the server: time, world landmarks, and how well each landmark is seen (0 = outside the picture),
@@ -112,7 +153,8 @@ export function recordView(root, { cx, kind, planned = 8, onDone, stepper = "" }
         await loadPose("full");
       }
     } catch (e) { show("Could not start: " + e.message, 0); $("#setup").classList.remove("hide"); return; }
-    cv.width = vid.videoWidth; cv.height = vid.videoHeight;
+    // the skeleton overlay: at most 960 px wide (a full-HD overlay cost more than the pose model on some devices)
+    { const k = Math.min(1, 960 / (vid.videoWidth || 960)); cv.width = Math.round(vid.videoWidth * k); cv.height = Math.round(vid.videoHeight * k); }
     msg.classList.add("hide");
     $("#go").classList.remove("hide");
     if (source === "camera") requestAnimationFrame(loop);
@@ -125,15 +167,18 @@ export function recordView(root, { cx, kind, planned = 8, onDone, stepper = "" }
       const res = detect(vid);
       draw(ctx, res?.img, cv.width, cv.height);
       const now = performance.now();
+      if (!fpsT) fpsT = now;
       fpsN++; if (now - fpsT > 2000) { fps = fpsN * 1000 / (now - fpsT); fpsT = now; fpsN = 0; }
       $("#perf").textContent = `Pose: ${poseInfo()}${fps ? `, ${fps.toFixed(0)} frames/s` : ""}`;
-      if (res) {
-        const f = framing(res.img);
-        if (!f.ok && now - lastMsg > 4000) { show(f.msg); lastMsg = now; }
+      const ok = !!res && inView(res.img, cx.region);
+      seenSince = ok ? seenSince || now : 0;
+      if (ok) lastIn = now;
+      updateGate(now, ok);
+      if (res && ok) {
         const v = cameraView(res.world).view;
-        if (f.ok && cx.view === "front" && v === "side" && now - lastMsg > 6000) { show("Face the camera (or turn only about 45°)."); lastMsg = now; }
-        if (recording && f.ok) okFrames++;
+        if (cx.view === "front" && v === "side" && now - lastMsg > 6000) { show("Face the camera (or turn only about 45°)."); lastMsg = now; }
       }
+      if (recording && ok) okFrames++;
       if (recording && now - last >= 60) {
         last = now; frames.push(pose(now - t0, res)); n++;
         $("#clock").textContent = clock(now - t0); $("#frames").textContent = `${n} poses recorded`;
@@ -143,54 +188,119 @@ export function recordView(root, { cx, kind, planned = 8, onDone, stepper = "" }
     requestAnimationFrame(loop);
   }
 
+  // Start can always be clicked (the doctor is at the laptop, too close to be seen); recording then begins by itself
+  // once the body part is in the picture (1 s steady), and stops by itself when the doctor leaves it for 2.5 s.
+  function updateGate(now, ok) {
+    const box = $("#view");
+    const tell = (t) => { box.textContent = t; box.classList.remove("hide"); };
+    if (phase === "recording") {
+      outSince = ok ? 0 : outSince || now;
+      if (ok) box.classList.add("hide");
+      else tell(`Not in view - the camera needs to see ${need}. Leaving the picture for a few seconds stops the recording.`);
+      if (outSince && now - outSince > 2500 && now - t0 > 4000) { autoStopped = true; finish(); }
+      return;
+    }
+    if (phase === "waiting") {
+      if (seenSince && now - seenSince > 1000) countdown();
+      else tell(`Get into position - recording starts by itself when the camera sees ${need}.`);
+      return;
+    }
+    if (phase === "idle" && !busy && !$("#go").classList.contains("hide")) {
+      $("#go").disabled = false;
+      if (seenSince) box.classList.add("hide");
+      else tell(`Click Start, then get into position: recording starts by itself when the camera sees ${need}.`);
+    }
+  }
+
+  function resetCounters() {
+    frames = []; n = 0; okFrames = 0;
+    $("#clock").textContent = "0:00"; $("#frames").textContent = "not started";
+  }
+
+  // after a recording that could not be used: the camera stays on, ready for another try
+  function readyAgain(text) {
+    busy = false; phase = "idle";
+    $("#stop").innerHTML = `${icon("check", "sm")}Stop and analyse`;
+    resetCounters();
+    show(text, 0);
+    if (source === "camera" && stream) { $("#go").innerHTML = `${icon("record", "sm")}Record again`; $("#go").classList.remove("hide"); }
+    else { $("#setup").classList.remove("hide"); $("#go").classList.add("hide"); ctx.clearRect(0, 0, cv.width, cv.height); }
+  }
+
   async function analyseVideo() {          // a video file: every 1/15 s of the video, in order
     recording = true; t0 = 0;
-    const seek = (to) => new Promise((ok) => { vid.onseeked = () => ok(); vid.currentTime = to; });
-    for (let t = 0; t < vid.duration; t += 1 / 15) {
-      await seek(t);
+    const pace = overlayPacer();
+    let hidden = false;
+    await eachVideoFrame(vid, 1 / 15, (t) => {
       const res = detect(vid);
-      draw(ctx, res?.img, cv.width, cv.height);
-      if (res && framing(res.img).ok) okFrames++;
+      if (pace(performance.now())) draw(ctx, res?.img, cv.width, cv.height);
+      else if (pace.off() && !hidden) { hidden = true; ctx.clearRect(0, 0, cv.width, cv.height); $("#perf").textContent = "Skeleton hidden so the analysis keeps up on this device."; }
       frames.push(pose(t * 1000, res)); n++;
       if (n % 10 === 0) { $("#clock").textContent = clock(t * 1000); $("#frames").textContent = `${n} poses`; }
-    }
+    }, () => document.body.contains(root));
     recording = false;
     await finish();
   }
 
+  // Start clicked: wait (hands-free) until the camera sees the body part
+  function waitForPosition() {
+    if (!stream) { readyAgain("The camera is off - choose “Use the camera” again."); return; }
+    $("#go").classList.add("hide"); busy = true; phase = "waiting"; autoStopped = false;
+    $("#stop").innerHTML = `${icon("x", "sm")}Cancel`; $("#stop").classList.remove("hide");
+    say(`Get into position. Recording starts when I can see ${need}.`);
+  }
+
+  // spoken 5-4-3-2-1 (the doctor may be across the room); back to waiting if they leave the picture
   async function countdown() {
-    $("#go").classList.add("hide");
-    for (const k of [3, 2, 1]) { show(String(k), 0); await new Promise((r) => setTimeout(r, 900)); }
-    show(mistake ? "Recording - show the mistake now." : "Recording - go!", 2000);
-    frames = []; n = 0; okFrames = 0; t0 = performance.now(); last = 0; recording = true;
+    phase = "countdown";
+    for (const k of [5, 4, 3, 2, 1]) {
+      if (phase !== "countdown") return;                         // cancelled
+      if (!seenSince) { phase = "waiting"; show("", 1); return; }
+      show(String(k), 0); say(String(k));
+      await new Promise((r) => setTimeout(r, 1000));
+    }
+    if (phase !== "countdown") return;
+    show(mistake ? "Recording - show the mistake now." : "Recording - go!", 2500);
+    say(mistake ? "Go - show the mistake." : `Go. Do ${$("#nreps").value} repetitions, then walk back to the laptop.`);
+    resetCounters(); t0 = performance.now(); last = 0; recording = true; phase = "recording"; outSince = 0;
     videoRec = startVideoRecorder(stream);          // same clock as the landmarks: video time 0 = t0
-    $("#stop").classList.remove("hide");
+    $("#stop").innerHTML = `${icon("check", "sm")}Stop and analyse`;
   }
 
   async function finish() {
-    recording = false;
+    if (phase === "waiting" || phase === "countdown") { readyAgain("Cancelled."); return; }   // the Cancel button
+    if (phase === "busy") return;
+    const left = source === "camera" && lastIn && performance.now() - lastIn > 1500;
+    recording = false; busy = true; phase = "busy";
     $("#stop").classList.add("hide");
+    $("#view").classList.add("hide");
+    // the doctor walked back to the laptop: cut the walk (from 1 s before they left the picture)
+    if (left) { const cut = lastIn - t0 - 1000; frames = frames.filter((f) => f[0] <= cut); }
+    if (autoStopped) say("Stopped. Analysing.");
     let video = null;
     if (videoRec && videoRec.state !== "inactive") { videoRec.stop(); video = await videoRec.done; }
     videoRec = null;
-    if (stream) stream.getTracks().forEach((t) => t.stop());
-    stream = null;
     const nreps = +$("#nreps").value, text = mistake ? $("#mtext").value.trim() : "";
-    if (!frames.length) { show("Nothing was recorded.", 0); return; }
-    if (mistake && !text) { toast("Write the correction the patient should hear"); $("#stop").classList.remove("hide"); return; }
-    if (okFrames < 0.6 * frames.length) toast("Your whole body was not in view for much of the recording - the analysis may fail.", 5000);
+    if (!frames.length) { readyAgain("Nothing was recorded - try again."); return; }
+    if (mistake && !text) { readyAgain("Write the correction the patient should hear, then record again."); $("#mtext").focus(); return; }
     show("Analysing your repetitions…", 0);
     try {
       const r = await api(`/api/custom_exercises/${cx.id}/recordings`, { method: "POST", body: { kind, n_reps: nreps, text, view: cx.view, frames } });
+      if (stream) stream.getTracks().forEach((t) => t.stop());          // accepted: the camera can go
+      stream = null;
       if (video?.size) localVideos.set(r.id, { url: URL.createObjectURL(video), mirror: true, saved: false, type: video.type });
       else if (fileUrl) localVideos.set(r.id, { url: fileUrl, mirror: false, saved: true });
       onDone(r);
-    } catch (e) { show(e.message, 0); $("#go").classList.remove("hide"); }
+    } catch (e) { readyAgain(e.message); }
   }
 
+  $("#delx").onclick = async () => {
+    if (recording) return toast("Stop the recording first");
+    if (await deleteExercise(cx) && stream) stream.getTracks().forEach((t) => t.stop());
+  };
   $("#cam").onclick = () => open("camera");
   $("#file").onchange = (e) => e.target.files[0] && open("file", e.target.files[0]);
-  $("#go").onclick = () => (source === "camera" ? countdown() : ($("#go").classList.add("hide"), analyseVideo()));
+  $("#go").onclick = () => (source === "camera" ? waitForPosition() : ($("#go").classList.add("hide"), busy = true, phase = "file", analyseVideo()));
   $("#stop").onclick = finish;
   window.addEventListener("hashchange", () => {
     recording = false;

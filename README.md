@@ -229,6 +229,59 @@ half-repetition check (below) covers slipping within a session. Counting is the 
 The simulation scales whole repetitions and has no real day-to-day data, so the false-suggestion rate is an estimate;
 the doctor confirms every update.
 
+### KIMORE RGB videos as doctor-created exercises (Milestone 14, `scripts/m14_kimore_custom_eval.py`)
+
+Six correct KIMORE videos (experts with the top clinical score; no training on KIMORE) were uploaded through the API
+exactly as a doctor's recording from a video file, built, published and prescribed; another expert's video of the
+same exercise was then played into a patient's live session over the WebSocket. Rep counts were read by hand from
+movement plots (KIMORE does not annotate repetitions; a lateral tilt counts each tilt).
+
+| Exercise (doctor) | Found / stated | Self-check | Other expert as patient: counted / true, mean score |
+|---|---|---|---|
+| Lifting of the arms (E_ID11) | 6 / 6 | 6 of 6, published | 6 / 6, 91 |
+| Lifting of the arms (E_ID12) | 5 / 5 | 5 of 5, published | 5 / 6, 93 |
+| Lateral tilt of the trunk (E_ID12) | 10 / 10 | 11 of 10 - not published | - |
+| Trunk rotation (E_ID12) | 7 / 7 | 7 of 7, published | 6 / about 5, 76 |
+| Pelvis rotation (E_ID1) | 10 / 10 | 10 of 10, published | 11 / about 11, 81 |
+| Squat (E_ID1) | 6 / 6 | 6 of 6, published | 6 / 6, **20** |
+| Squat, upper-body posture and "joints kept still" switched off | 6 / 6 | 6 of 6, published | 6 / 6, 57 |
+
+What the test found, and what changed:
+
+* **Side bends and twists** could not be recorded: the trunk region offered only forward lean and hip angles, so
+  KIMORE's were counted on a hip angle. A twist signal (shoulders against hips, `trunk_rot`, appended to the posture
+  signals so stored rows keep their columns) was added, and a trunk exercise may now count on the sideways bend,
+  twist or forward bend. Trunk rotation now counts on the twist (7 of 7); the side tilt finds all 10 tilts but the
+  self-check replay counts 11, so it is still not published.
+* **One demonstration defines "correct" narrowly:** the doctor squatted shallowly (knee 100°) and upright (3° lean)
+  holding a bar; the other expert squatted deeper (62°) with a normal 45° lean and every repetition was flagged.
+  The doctor can now switch off what may differ (movement size, upper-body posture, joints kept still, pace, both
+  sides even, movement path); with posture and "kept still" off the same repetitions score 57 (still flagged: a
+  much deeper squat, slower, arms moving differently - those switches decide that too).
+* **Another exercise was counted** (scored low, but counted). Each repetition of a doctor-created exercise is now
+  compared with the doctor's: a joint the doctor kept still moving > 50° more, or a movement profile unlike theirs
+  (cosine < 0.6). Three such repetitions in a row are taken back and the patient hears "That doesn't look like
+  <exercise>". `scripts/m14_wrong_exercise_eval.py` (one front recording per REHAB24-6 exercise and the KIMORE
+  videos as doctors; every other recording replayed): **0 of 898 repetitions of other people doing the same
+  exercise taken back**, 45 % (REHAB24-6) and 29 % (KIMORE) of other exercises' repetitions taken back; the rest
+  are exercises moving the same joints (they still score low). The thresholds were chosen on this data.
+* **A wrong stated number** steered the analysis: the counting movement is chosen to match it (26 instead of 27
+  switched from the left knee to the right hip). The doctor can now change the number of a draft's recording (it is
+  analysed again), and a clearly different count of the biggest movement (2 or more, another joint) is pointed out.
+* **Movement path, shape and range of motion showed 0** for doctor-created exercises: these rows score a repetition
+  against the spread of the references, and one doctor's repetitions are 10-60 x more alike than the built-in
+  references (many people). They are now shown against a spread that lets the median correct repetition of another
+  person score 75 (`scripts/m14_reference_spread_eval.py`); the form check, which gives the score, is unchanged.
+  Sessions recorded before keep the values they were saved with.
+* **Recording alone:** the start button was locked until the camera saw the doctor - impossible when the doctor is
+  the one at the laptop. Start can always be clicked; recording then starts by itself once the camera sees the body
+  part (spoken 5-4-3-2-1) and stops by itself when the doctor walks back to the laptop (the walk is cut off).
+* **Full-HD video files were analysed at 1/12 of real time** (seeking to every frame). The video now plays and a
+  pose is taken every 1/15 s as it is shown, slowed down only when the device cannot keep up; redrawing the
+  skeleton over a playing video stalled software-rendered browsers, so it is drawn about 7 times a second and
+  switched off if it stalls. The 173 s REHAB24-6 squat video: 27 of 27 repetitions found in about 3.5 minutes
+  (before: about 35).
+
 ## Half repetitions and out-of-view joints
 
 * **Half repetitions** (`scripts/m11_half_rep_eval.py`, models trained on other people): a half repetition used to score
@@ -388,6 +441,7 @@ used only for patients filmed side-on ("matched"). 42 doctors, everyone else as 
 | 11 | Half repetitions, out-of-view joints, session and program management | this README, `results/m11/` |
 | 12 | Baseline update suggestions as the patient improves | this README, `results/m12/` |
 | 13 | Recording needs the joints in view; wrong-arm hint | this README, `results/m13/` |
+| 14 | KIMORE RGB videos as doctor-created exercises; trunk twists and side bends, check switches, other exercises not counted, faster video files | this README, `results/m14/` |
 
 All five milestones are done; each folder holds the report and slides as .docx/.pptx and .pdf.
 `deliverables/Final/` holds a 12-slide final-review deck (HTML + PDF; also imported into Adobe Express).

@@ -117,11 +117,13 @@ class CustomExercise(Base):
     sided: Mapped[bool] = mapped_column(Boolean, default=False)
     side: Mapped[str | None] = mapped_column(String(1), nullable=True)    # side the doctor used (one-sided)
     view: Mapped[str] = mapped_column(String(20), default="front")        # front | 45 deg
-    status: Mapped[str] = mapped_column(String(10), default="draft")      # draft | published | archived
+    status: Mapped[str] = mapped_column(String(10), default="draft")      # draft | published | archived | deleted
     shared: Mapped[bool] = mapped_column(Boolean, default=False)          # visible to the other doctors
     strictness: Mapped[str] = mapped_column(String(10), default="normal")
     definition: Mapped[str | None] = mapped_column(Text, nullable=True)   # JSON of the built Exercise
     report: Mapped[str | None] = mapped_column(Text, nullable=True)       # JSON: self-check of the last build
+    paused: Mapped[str | None] = mapped_column(Text, nullable=True)       # JSON: prescriptions paused by archiving
+    checks_off: Mapped[str | None] = mapped_column(Text, nullable=True)   # JSON: form checks the doctor switched off
     created: Mapped[dt.datetime] = mapped_column(DateTime, default=now)
     updated: Mapped[dt.datetime] = mapped_column(DateTime, default=now)
 

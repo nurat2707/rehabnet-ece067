@@ -1,0 +1,36 @@
+exercise,patient_video,same,counted,mean_score,paused
+Es1 (E_ID11),Es1 E_ID7,True,6,91.4,0
+Es1 (E_ID11),Es2 E_ID7,False,5,35.3,0
+Es1 (E_ID11),Es3 E_ID9,False,5,75.2,0
+Es1 (E_ID11),Es4 E_ID2,False,2,78.2,0
+Es1 (E_ID11),Es5 E_ID5,False,0,,0
+Es1 (E_ID12),Es1 E_ID7,True,5,93.4,0
+Es1 (E_ID12),Es2 E_ID7,False,7,87.4,0
+Es1 (E_ID12),Es3 E_ID9,False,3,66.7,0
+Es1 (E_ID12),Es4 E_ID2,False,3,85.8,0
+Es1 (E_ID12),Es5 E_ID5,False,0,,0
+Es2 (E_ID12),Es1 E_ID7,False,7,85.7,0
+Es2 (E_ID12),Es2 E_ID7,True,12,79.3,0
+Es2 (E_ID12),Es3 E_ID9,False,5,90.4,0
+Es2 (E_ID12),Es4 E_ID2,False,13,47.1,0
+Es2 (E_ID12),Es5 E_ID5,False,1,91.6,0
+Es3 (E_ID12),Es1 E_ID7,False,6,75.5,0
+Es3 (E_ID12),Es2 E_ID7,False,15,24.9,0
+Es3 (E_ID12),Es3 E_ID9,True,6,75.8,0
+Es3 (E_ID12),Es4 E_ID2,False,9,58.5,0
+Es3 (E_ID12),Es5 E_ID5,False,1,53.6,0
+Es4 (E_ID1),Es1 E_ID7,False,0,,0
+Es4 (E_ID1),Es2 E_ID7,False,0,,0
+Es4 (E_ID1),Es3 E_ID9,False,4,51.5,0
+Es4 (E_ID1),Es4 E_ID2,True,11,80.8,0
+Es4 (E_ID1),Es5 E_ID5,False,1,76.6,0
+Es5 (E_ID1),Es1 E_ID7,False,0,,0
+Es5 (E_ID1),Es2 E_ID7,False,0,,0
+Es5 (E_ID1),Es3 E_ID9,False,1,49.3,0
+Es5 (E_ID1),Es4 E_ID2,False,2,51.0,0
+Es5 (E_ID1),Es5 E_ID5,True,6,19.6,0
+Es5 (E_ID1 (posture free)),Es1 E_ID7,False,0,,0
+Es5 (E_ID1 (posture free)),Es2 E_ID7,False,0,,0
+Es5 (E_ID1 (posture free)),Es3 E_ID9,False,1,85.2,0
+Es5 (E_ID1 (posture free)),Es4 E_ID2,False,2,76.0,0
+Es5 (E_ID1 (posture free)),Es5 E_ID5,True,6,57.3,0

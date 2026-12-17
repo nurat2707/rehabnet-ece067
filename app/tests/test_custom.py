@@ -153,7 +153,70 @@ def test_permissions_and_lifecycle(setup):
     assert client.post(f"/api/patients/{pid}/assignments", json=dict(exercise=d2["key"]), headers=doc).status_code == 400
     # one-sided exercises need the side the doctor uses
     assert client.post("/api/custom_exercises", json=dict(name="One arm", region="arms", sided=True), headers=doc).status_code == 400
-    # used exercises can be archived (prescriptions stop) but not deleted; an unused draft can be deleted
-    assert client.delete(f"/api/custom_exercises/{cx['id']}", headers=doc).status_code == 400
-    assert client.post(f"/api/custom_exercises/{cx['id']}/archive", headers=doc).json()["status"] == "archived"
+    # an unused draft can be deleted
     assert client.delete(f"/api/custom_exercises/{d2['id']}", headers=doc).status_code == 200
+    assert client.get(f"/api/custom_exercises/{d2['id']}", headers=doc).status_code == 404
+
+
+@needs_data
+def test_archive_restore_and_delete_a_used_exercise(setup):
+    """Archive pauses the prescriptions and Restore resumes them; the main recording of a published or archived
+    exercise cannot be deleted (it once left a "published" exercise with no recording); deleting an exercise
+    patients already did is possible: prescriptions, baselines, recordings and models go, their sessions stay
+    with its name."""
+    from app.server.db import Baseline, SessionLocal
+    doc, cx = setup["doc"], setup["cx"]
+    cid, key = cx["id"], cx["key"]
+    a = [x for x in client.get("/api/patients", headers=doc).json() if x["username"] == "cxpat"][0]
+    pid = a["id"]
+    prog = lambda: {x["exercise"]: x["active"] for x in client.get(f"/api/patients/{pid}", headers=doc).json()["assignments"]}
+    assert prog()[key] is True
+    main = client.get(f"/api/custom_exercises/{cid}", headers=doc).json()["recordings"][0]["id"]
+    assert client.delete(f"/api/custom_exercises/{cid}/recordings/{main}", headers=doc).status_code == 400
+    assert client.post(f"/api/custom_exercises/{cid}/archive", headers=doc).json()["status"] == "archived"
+    assert prog()[key] is False
+    assert client.delete(f"/api/custom_exercises/{cid}/recordings/{main}", headers=doc).status_code == 400
+    # a paused prescription of an archived exercise cannot be resumed by hand, and patients do not see it
+    aid = [x for x in client.get(f"/api/patients/{pid}", headers=doc).json()["assignments"] if x["exercise"] == key][0]["id"]
+    assert client.patch(f"/api/assignments/{aid}", json=dict(active=True), headers=doc).status_code == 400
+    r = client.post(f"/api/custom_exercises/{cid}/unarchive", headers=doc).json()
+    assert r["status"] == "published" and r["assignments"] == 1 and prog()[key] is True
+    # a baseline of this exercise, then delete the exercise although a patient did a session with it
+    sid = [x for x in client.get(f"/api/patients/{pid}", headers=doc).json()["sessions"] if x["exercise"] == key][0]["id"]
+    with SessionLocal() as s:
+        s.add(Baseline(patient_id=pid, exercise=key, side=None, data_enc=b"x"))
+        s.commit()
+    d = client.delete(f"/api/custom_exercises/{cid}", headers=doc)
+    assert d.status_code == 200 and d.json()["prescriptions"] == 1 and d.json()["sessions"] >= 1
+    assert client.get(f"/api/custom_exercises/{cid}", headers=doc).status_code == 404
+    assert all(e["key"] != key for e in client.get("/api/exercises", headers=doc).json())
+    assert all(e["id"] != cid for e in client.get("/api/custom_exercises", headers=doc).json())
+    assert key not in prog()
+    with SessionLocal() as s:
+        assert s.query(Baseline).filter(Baseline.exercise == key).count() == 0
+    x = client.get(f"/api/sessions/{sid}", headers=doc).json()
+    assert x["name"] == "My squat"                                  # the history keeps the name
+    assert client.post(f"/api/patients/{pid}/baseline/{sid}", headers=doc).status_code == 400
+    assert client.post(f"/api/patients/{pid}/assignments", json=dict(exercise=key), headers=doc).status_code == 400
+    from app.server.custom import can_use
+    from app.server.db import CustomExercise, User
+    with SessionLocal() as s:
+        assert not can_use(s, s.get(User, pid), key)
+        assert s.query(CustomExercise).filter(CustomExercise.key == key).one().status == "deleted"
+
+
+def test_broken_published_exercise_is_repaired():
+    """A published exercise without its main recording (archive, delete recording, restore - possible before) is
+    turned back into a draft at server start."""
+    from app.server.custom import load_registry
+    from app.server.db import CustomExercise, SessionLocal, User
+    with SessionLocal() as s:
+        d = s.query(User).filter(User.role == "doctor").first()
+        cx = CustomExercise(key="tmp_broken", doctor_id=d.id, name="Broken", region="legs", status="published", definition=None)
+        s.add(cx)
+        s.commit()
+        load_registry(s)
+        s.refresh(cx)
+        assert cx.status == "draft"
+        s.delete(cx)
+        s.commit()

@@ -106,3 +106,73 @@ export const PART_JOINTS = {
   "left elbow": [13], "right elbow": [14], elbow: [13, 14], arm: [11, 12, 13, 14, 15, 16], "left arm": [11, 13, 15],
   "right arm": [12, 14, 16], leg: [23, 24, 25, 26, 27, 28],
 };
+
+// Every `step` seconds of a video file, in order: onFrame(t) runs with the video showing time t (seconds).
+// The video PLAYS (slowed down if the pose model cannot keep up) and frames are taken as they are shown -
+// seeking to each frame instead was very slow on full-HD files with few key frames (1/12 of real time).
+// running() false stops early. A hidden page pauses the video; it continues when the page is shown again.
+// Falls back to seeking where requestVideoFrameCallback is missing.
+export async function eachVideoFrame(vid, step, onFrame, running = () => true) {
+  const dur = vid.duration;
+  if (!("requestVideoFrameCallback" in HTMLVideoElement.prototype)) {
+    const seek = (to) => new Promise((ok) => { vid.onseeked = () => ok(); vid.currentTime = to; });
+    for (let t = 0; running() && t < dur; t += step) { await seek(t); await onFrame(t); }
+    return;
+  }
+  vid.muted = true;
+  vid.pause();
+  // back to the start; seeking can lower readyState, and "loadeddata" fires only once: wait for the seek itself
+  if (vid.currentTime > 0) await new Promise((ok) => { vid.addEventListener("seeked", ok, { once: true }); vid.currentTime = 0; });
+  if (vid.readyState < 2) await new Promise((ok) => vid.addEventListener("canplay", ok, { once: true }));
+  let next = 0, last = null, rate = 1, done = false, nPose = 0, ema = step;
+  const onVis = () => { if (!document.hidden && !done && running()) vid.play().catch(() => {}); else vid.pause(); };
+  document.addEventListener("visibilitychange", onVis);
+  try {
+    await new Promise((resolve) => {
+      const finish = () => { done = true; vid.pause(); resolve(); };
+      vid.onended = finish;
+      const cb = async (now, meta) => {
+        if (done) return;
+        if (!running()) { finish(); return; }
+        const t = meta.mediaTime;
+        if (t + 1e-3 >= next) {
+          try { await onFrame(t); } catch (e) { console.error(e); }      // one bad frame must not stop the analysis
+          next = Math.max(next + step, t + step * 0.5);
+          // keep up: poses must come every `step` of video - slow the video down while they come further apart,
+          // speed it up again quickly when they keep up (the first poses of a video are slow while the GPU warms up)
+          if (last !== null && ++nPose > 5) {
+            ema = 0.8 * ema + 0.2 * (t - last);          // average spacing of the poses, in seconds of video
+            if (ema > step * 1.25) rate = Math.max(0.07, rate * Math.max(0.6, step * 1.1 / ema));   // browsers: >= 1/16
+            else if (ema < step * 1.1) rate = Math.min(1, rate * 1.15);
+            if (Math.abs(rate - vid.playbackRate) > 0.02) { try { vid.playbackRate = rate; } catch { /* out of range */ } }
+          }
+          last = t;
+        }
+        if (t >= dur - step / 2) { finish(); return; }
+        vid.requestVideoFrameCallback(cb);
+      };
+      vid.requestVideoFrameCallback(cb);
+      vid.playbackRate = 1;
+      vid.play().catch(finish);
+    });
+  } finally {
+    document.removeEventListener("visibilitychange", onVis);
+    vid.onended = null;
+  }
+}
+
+// While a video file is analysed: should the skeleton be drawn now? About 7 times a second - unless redrawing the
+// overlay stalls the video (3 times > 250 ms until the next frame: seen on software-rendered browsers, where it
+// slowed the analysis 6-fold); then never again in this analysis. Call once per pose with performance.now().
+export function overlayPacer(minMs = 140) {
+  let drawn = -1e9, prev = null, lastDrew = false, slow = 0;
+  const pace = (now) => {
+    if (prev !== null && lastDrew && now - prev > 250) slow++;
+    prev = now; lastDrew = false;
+    if (slow >= 3) return false;
+    if (now - drawn > minMs) { drawn = now; lastDrew = true; return true; }
+    return false;
+  };
+  pace.off = () => slow >= 3;
+  return pace;
+}
