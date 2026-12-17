@@ -222,13 +222,53 @@ def session_json(x: ExSession, detail=False):
     return d
 
 
-def baseline_json(b: Baseline):
+def baseline_json(b: Baseline, s=None):
+    """s (a database session): also work out whether an update is suggested (Milestone 12)."""
     from .baseline import is_full
     data = sec.decrypt_json(b.data_enc) or {}
-    return dict(id=b.id, exercise=b.exercise, name=exercise_name(b.exercise), side=b.side,
-                created=b.created.isoformat() + "Z", reps=len(data.get("reps", [])), session_id=data.get("session_id"),
-                count_rom=data.get("count_rom"), mean_score=data.get("mean_score"),
-                personalises_form=is_full(data))
+    out = dict(id=b.id, exercise=b.exercise, name=exercise_name(b.exercise), side=b.side,
+               created=b.created.isoformat() + "Z", reps=len(data.get("reps", [])), session_id=data.get("session_id"),
+               session_ids=data.get("session_ids"), count_rom=data.get("count_rom"), mean_score=data.get("mean_score"),
+               personalises_form=is_full(data), updated_from=data.get("updated_from"))
+    if s is not None:
+        up = baseline_update(s, b, data)
+        out["update"] = None if up is None else {k: v for k, v in up.items() if not k.startswith("_")}
+    return out
+
+
+def baseline_update(s, b: Baseline, data: dict | None = None) -> dict | None:
+    """The update suggestion for a baseline, or None: the patient's last UPDATE_SESSIONS usable sessions of that
+    exercise and side since the baseline (and since the doctor last dismissed a suggestion) all moved clearly more
+    (app/server/baseline.py: update_due). Usable: at least MIN_REPS repetitions and a measurable range."""
+    from .baseline import MIN_REPS, UPDATE_SESSIONS, session_count_rom, update_due
+    data = data if data is not None else (sec.decrypt_json(b.data_enc) or {})
+    base = data.get("count_rom")
+    if base is None or not is_full_baseline(data):
+        return None
+    q = (s.query(ExSession).filter(ExSession.patient_id == b.patient_id, ExSession.exercise == b.exercise,
+                                   ExSession.side == b.side, ExSession.ended.isnot(None), ExSession.started >= b.created,
+                                   ExSession.id > int(data.get("update_dismissed_through") or 0),
+                                   ExSession.reps >= MIN_REPS)
+         .order_by(ExSession.started.desc()))
+    used = []                       # newest first: only the newest UPDATE_SESSIONS usable sessions decide
+    for x in q.limit(4 * UPDATE_SESSIONS):
+        d = sec.decrypt_json(x.data_enc) or {}
+        r = session_count_rom(d, x.exercise, x.side)
+        if r is not None:
+            used.append((x, r, d))
+        if len(used) == UPDATE_SESSIONS:
+            break
+    used.reverse()
+    if not update_due(base, [r for _, r, _ in used]):
+        return None
+    rom = round(sum(r for _, r, _ in used) / len(used), 1)
+    return dict(sessions=[x.id for x, _, _ in used], count_rom=base, recent_rom=rom, gain=round(rom - base, 1),
+                _data=[(x.id, d) for x, _, d in used])
+
+
+def is_full_baseline(data: dict) -> bool:
+    from .baseline import is_full
+    return is_full(data)
 
 
 # ------------------------------------------------------------------ auth
@@ -520,6 +560,15 @@ def overview(d: User = Depends(doctor_only), s=Depends(db)):
             attention.append(dict(id=p["id"], name=p["full_name"], level="warn", reason=f"Adherence {p['adherence_week']} % this week"))
         if p["score_trend"] is not None and p["score_trend"] <= -8:
             attention.append(dict(id=p["id"], name=p["full_name"], level="warn", reason=f"Scores falling ({p['score_trend']:+.0f})"))
+    if ids:   # Milestone 12: a patient's range has grown clearly beyond their baseline
+        latest = {}
+        for b in s.query(Baseline).filter(Baseline.patient_id.in_(ids)).order_by(Baseline.created.desc()).all():
+            latest.setdefault((b.patient_id, b.exercise, b.side), b)
+        for b in latest.values():
+            up = baseline_update(s, b)
+            if up is not None:
+                attention.append(dict(id=b.patient_id, name=names.get(b.patient_id, ""), level="accent", tab="bl",
+                                      reason=f"{exercise_name(b.exercise)}: range +{up['gain']:.0f}\u00b0 over {len(up['sessions'])} sessions - update the baseline?"))
     adh = [p["adherence_week"] for p in pats if p["adherence_week"] is not None]
     return dict(patients=len(pats), active=sum(1 for p in pats if p["assignments"]),
                 sessions_week=len(week), sessions_prev=len(prev),
@@ -554,7 +603,7 @@ def get_patient(pid: int, d: User = Depends(doctor_only), s=Depends(db)):
     for b in bl:   # the newest baseline per exercise and side is the one in use
         latest.setdefault((b.exercise, b.side), b)
     return dict(patient=user_json(p), assignments=[assignment_json(a) for a in asg], sessions=[session_json(x) for x in ss],
-                baselines=[baseline_json(b) for b in latest.values()])
+                baselines=[baseline_json(b, s) for b in latest.values()])
 
 
 @app.post("/api/patients/{pid}/reset_password")
@@ -975,6 +1024,74 @@ def set_baseline(pid: int, sid: int, body: BaselineIn | None = None, d: User = D
     s.commit()
     audit(s, d.id, "baseline_set", f"{p.username}:{x.exercise}:{sid}:{len(data['reps'])}")
     return dict(ok=True, reps=len(data["reps"]), baseline=baseline_json(b))
+
+
+def _baseline_of(s, p: User, bid: int) -> Baseline:
+    b = s.get(Baseline, bid)
+    if not b or b.patient_id != p.id:
+        raise HTTPException(404, "Baseline not found")
+    return b
+
+
+def _proposed_baseline(s, b: Baseline):
+    """(suggestion, new baseline data) - the repetitions of the sessions that triggered the suggestion, except
+    outliers, repetitions the doctor marked incorrect and half repetitions (app/server/baseline.py)."""
+    from .baseline import MIN_REPS, baseline_from_sessions
+    up = baseline_update(s, b)
+    if up is None:
+        raise HTTPException(409, "No update is suggested for this baseline any more")
+    drop = {(lb.session_id, lb.rep_n) for lb in s.query(RepLabel).filter(RepLabel.session_id.in_(up["sessions"]),
+                                                                         RepLabel.label == 0).all()}
+    data = baseline_from_sessions(up["_data"], b.exercise, b.side, drop=drop)
+    if data is None:
+        raise HTTPException(400, f"Those sessions have fewer than {MIN_REPS} usable repetitions - set the baseline from one session instead")
+    return up, data
+
+
+@app.get("/api/patients/{pid}/baselines/{bid}/update")
+def preview_baseline_update(pid: int, bid: int, d: User = Depends(doctor_only), s=Depends(db)):
+    """What accepting the suggestion would save - shown to the doctor before they accept it."""
+    p = patient_of(s, d, pid)
+    b = _baseline_of(s, p, bid)
+    up, data = _proposed_baseline(s, b)
+    old = sec.decrypt_json(b.data_enc) or {}
+    return dict(sessions=up["sessions"], reps=len(data["reps"]), count_rom=data["count_rom"],
+                old_count_rom=old.get("count_rom"), recent_rom=up["recent_rom"])
+
+
+@app.post("/api/patients/{pid}/baselines/{bid}/update")
+def accept_baseline_update(pid: int, bid: int, d: User = Depends(doctor_only), s=Depends(db)):
+    """The doctor accepts the suggested update (Milestone 12): a new baseline from the repetitions of the sessions
+    that triggered it. Replaces the old one, which is remembered as updated_from."""
+    p = patient_of(s, d, pid)
+    b = _baseline_of(s, p, bid)
+    up, data = _proposed_baseline(s, b)
+    old = sec.decrypt_json(b.data_enc) or {}
+    data.update(session_id=up["sessions"][-1], session_ids=up["sessions"],
+                updated_from=dict(created=b.created.isoformat() + "Z", count_rom=old.get("count_rom"),
+                                  session_id=old.get("session_id")))
+    s.query(Baseline).filter(Baseline.patient_id == p.id, Baseline.exercise == b.exercise, Baseline.side == b.side).delete()
+    nb = Baseline(patient_id=p.id, exercise=b.exercise, side=b.side, data_enc=sec.encrypt_json(data))
+    s.add(nb)
+    s.commit()
+    audit(s, d.id, "baseline_updated", f"{p.username}:{b.exercise}:{','.join(map(str, up['sessions']))}:{len(data['reps'])}")
+    return dict(ok=True, reps=len(data["reps"]), baseline=baseline_json(nb))
+
+
+@app.post("/api/patients/{pid}/baselines/{bid}/dismiss")
+def dismiss_baseline_update(pid: int, bid: int, d: User = Depends(doctor_only), s=Depends(db)):
+    """Not now: the suggestion comes back only after UPDATE_SESSIONS newer sessions are again clearly beyond it."""
+    p = patient_of(s, d, pid)
+    b = _baseline_of(s, p, bid)
+    data = sec.decrypt_json(b.data_enc) or {}
+    up = baseline_update(s, b, data)
+    if up is None:
+        return dict(ok=True)
+    data["update_dismissed_through"] = max(up["sessions"])
+    b.data_enc = sec.encrypt_json(data)
+    s.commit()
+    audit(s, d.id, "baseline_update_dismissed", f"{p.username}:{b.exercise}:{max(up['sessions'])}")
+    return dict(ok=True)
 
 
 @app.delete("/api/patients/{pid}/baseline/{exercise}")

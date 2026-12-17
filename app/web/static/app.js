@@ -1,6 +1,7 @@
 // RehabNet single-page app: shell, routing, sign-in, doctor portal, patient portal (design: docs/ui_redesign_plan.md).
 import { $, api, askConfirm, avatar, bar, barChart, delta, drawer, empty, esc, fmtDate, icon, kpi, lineChart, logout, modal, pageHead, ring,
   scoreBand, scoreColor, scorePill, sideText, sparkline, state, toast, FACTOR } from "./ui.js";
+import "./fx.js";
 import { liveView } from "./live.js";
 import { figure, localVideos, recordView } from "./record.js";
 
@@ -17,6 +18,7 @@ const routes = [
   [/^#\/library$/, libraryView],
   [/^#\/patients$/, patientsView],
   [/^#\/patient\/(\d+)$/, (m) => patientView(+m[1])],
+  [/^#\/patient\/(\d+)\/(ov|ex|se|bl)$/, (m) => patientView(+m[1], m[2])],
   [/^#\/session\/(\d+)$/, (m) => sessionView(+m[1])],
   [/^#\/do\/(\d+)$/, (m) => doView(+m[1])],
   [/^#\/try\/([a-z0-9_]+)$/, (m) => tryView(m[1])],
@@ -73,7 +75,7 @@ function renderShell() {
     </div>`;
   $("#logoutBtn").onclick = confirmSignOut;
 }
-const brandMark = () => '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 15l5-7 4 5 3-4 6 8"/></svg>';
+const brandMark = () => '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path pathLength="1" d="M3 15l5-7 4 5 3-4 6 8"/></svg>';
 // sidebar on narrow screens: the menu button opens it; a tap outside it, Escape or choosing a page closes it
 const setNav = (open) => {
   document.body.classList.toggle("nav-open", open);
@@ -174,7 +176,7 @@ async function doctorHome() {
         <td>${esc(x.name)}${x.side ? ` <span class="muted">(${sideText(x.side)})</span>` : ""}</td><td class="num">${x.reps} / ${x.target_reps}</td><td>${scorePill(x.mean_score)}</td><td class="muted">${fmtDate(x.started)}</td></tr>`).join("")}
       </tbody></table></div>` : empty("No sessions in the last two weeks", "Sessions appear here as soon as your patients exercise.", { ic: "activity" })}</section>
     <section class="panel"><div class="panel-head"><h2>Needs attention</h2><span class="badge ${o.attention.length ? "warn" : "good"}">${o.attention.length}</span></div>
-      ${o.attention.length ? `<div class="list">${o.attention.map((a) => `<div class="list-item click" data-href="#/patient/${a.id}">${avatar(a.name, "sm")}<div class="grow"><div class="title">${esc(a.name)}</div><div class="meta">${esc(a.reason)}</div></div><span class="dot ${a.level === "warn" ? "d-warn" : a.level}"></span></div>`).join("")}</div>`
+      ${o.attention.length ? `<div class="list">${o.attention.map((a) => `<div class="list-item click" data-href="#/patient/${a.id}${a.tab ? "/" + a.tab : ""}">${avatar(a.name, "sm")}<div class="grow"><div class="title">${esc(a.name)}</div><div class="meta">${esc(a.reason)}</div></div><span class="dot ${a.level === "warn" ? "d-warn" : a.level}"></span></div>`).join("")}</div>`
         : empty("All on track", "No patient needs follow-up right now.", { ic: "check-circle" })}</section>
   </div>`;
   app.querySelectorAll("[data-href]").forEach((el) => (el.onclick = () => (location.hash = el.dataset.href)));
@@ -248,7 +250,7 @@ async function patientView(pid, tab = "ov") {
     actions: `<button class="btn secondary" id="pdf">${icon("download")}Report</button><button class="btn secondary" id="reset">${icon("key")}Reset password</button><button class="btn" id="prescribe">${icon("plus")}Prescribe exercise</button>` })}
   <div class="tabs" role="tablist">
     <button data-t="ov">${icon("chart", "sm")}Overview</button><button data-t="ex">${icon("layers", "sm")}Program <span class="count">${active.length}</span></button>
-    <button data-t="se">${icon("activity", "sm")}Sessions <span class="count">${d.sessions.length}</span></button><button data-t="bl">${icon("target", "sm")}Baselines <span class="count">${(d.baselines || []).length}</span></button></div>
+    <button data-t="se">${icon("activity", "sm")}Sessions <span class="count">${d.sessions.length}</span></button><button data-t="bl">${icon("target", "sm")}Baselines <span class="count${(d.baselines || []).some((b) => b.update) ? " hot" : ""}">${(d.baselines || []).length}</span></button></div>
   <section id="t-ov"></section><section id="t-ex" class="hide"></section><section id="t-se" class="hide"></section><section id="t-bl" class="hide"></section>`;
   const show = (t) => {
     app.querySelectorAll(".tabs button").forEach((x) => x.classList.toggle("active", x.dataset.t === t));
@@ -267,6 +269,21 @@ async function patientView(pid, tab = "ov") {
   renderAssignments($("#t-ex"), pid, d.assignments);
   renderSessions($("#t-se"), d.sessions);
   $("#t-bl").innerHTML = baselineCard(d, prog);
+  app.querySelectorAll("[data-blgo]").forEach((b) => (b.onclick = () => show("bl")));
+  app.querySelectorAll("[data-blupd]").forEach((b) => (b.onclick = async () => {
+    const bl = d.baselines.find((x) => x.id === +b.dataset.blupd);
+    let pv;
+    try { pv = await api(`/api/patients/${pid}/baselines/${bl.id}/update`); } catch (e) { toast(e.message, 4000); return; }
+    const ok = await askConfirm({ title: "Update the baseline?", ic: "target", yes: "Yes, update", no: "Cancel", danger: false,
+      text: `${bl.name}: the new baseline uses ${pv.reps} repetitions from the last ${pv.sessions.length} sessions, leaving out outliers, half repetitions and repetitions you marked incorrect. Its range is ${Math.round(pv.count_rom)}°, replacing ${Math.round(pv.old_count_rom)}°.` });
+    if (!ok) return;
+    try { const r = await api(`/api/patients/${pid}/baselines/${bl.id}/update`, { method: "POST" }); toast(`Baseline updated (${r.reps} repetitions)`); patientView(pid, "bl"); }
+    catch (e) { toast(e.message, 4000); }
+  }));
+  app.querySelectorAll("[data-blnot]").forEach((b) => (b.onclick = async () => {
+    try { await api(`/api/patients/${pid}/baselines/${b.dataset.blnot}/dismiss`, { method: "POST" }); toast("Suggestion hidden - it comes back if the next sessions are again clearly beyond the baseline"); patientView(pid, "bl"); }
+    catch (e) { toast(e.message, 4000); }
+  }));
   app.querySelectorAll("[data-blclear]").forEach((b) => (b.onclick = async () => {
     if (!confirm("Clear this personal baseline? Later sessions will be scored against the general references only.")) return;
     try { await api(`/api/patients/${pid}/baseline/${b.dataset.blclear}`, { method: "DELETE" }); toast("Baseline cleared"); patientView(pid, "bl"); }
@@ -279,7 +296,9 @@ function renderOverview(el, prog, d) {
   const last = wk.length ? wk[wk.length - 1].adherence : null;
   const recent = d.sessions.slice(0, 5).map((x) => x.mean_score).filter((v) => v != null);
   const avg = recent.length ? Math.round(recent.reduce((a, b) => a + b, 0) / recent.length) : null;
+  const ups = (d.baselines || []).filter((b) => b.update);
   el.innerHTML = `
+  ${ups.length ? `<div class="alert info" style="margin-bottom:16px">${icon("trend-up")}<div class="grow"><b>Range of motion has grown beyond the baseline</b> – ${ups.map((b) => `${esc(b.name)} +${Math.round(b.update.gain)}°`).join(", ")}. Updating the baseline keeps the score judging against what the patient can do now.</div><button class="btn small" data-blgo>Review</button></div>` : ""}
   <div class="kpis">
     ${kpi("Sessions", prog.total_sessions, { ic: "activity", foot: d.sessions[0] ? `last ${fmtDate(d.sessions[0].started)}` : "none yet" })}
     ${kpi("Adherence this week", last == null ? "–" : `${last}<small>%</small>`, { ic: "calendar", foot: "of planned sessions" })}
@@ -307,12 +326,16 @@ function baselineCard(d, prog) {
   return `<section class="panel"><div class="panel-head"><h2>Personal baselines</h2><span class="hint">Set from a supervised session · Sessions tab</span></div>
     ${bl.length ? `<div class="table-wrap"><table><thead><tr><th>Exercise</th><th>Since</th><th class="r">Repetitions</th><th>Baseline range</th><th>Recent range</th><th></th></tr></thead><tbody>
     ${bl.map((b) => { const e = rom[b.exercise] || {}; return `<tr><td><b>${esc(b.name)}</b>${b.side ? ` <span class="muted">(${sideText(b.side)})</span>` : ""}
-      ${b.personalises_form ? "" : '<div class="xs" style="color:var(--warn);margin-top:3px">Set before the form-check update - set it again from a recent session.</div>'}</td>
+      ${b.personalises_form ? "" : '<div class="xs" style="color:var(--warn);margin-top:3px">Set before the form-check update - set it again from a recent session.</div>'}
+      ${b.updated_from && b.updated_from.count_rom != null ? `<div class="xs muted" style="margin-top:3px">Updated from ${Math.round(b.updated_from.count_rom)}° (${fmtDate(b.updated_from.created)}) using ${(b.session_ids || []).length} sessions</div>` : ""}</td>
       <td class="muted">${fmtDate(b.created)}</td><td class="r num">${b.reps}</td><td class="num">${b.count_rom == null ? "–" : Math.round(b.count_rom) + "°"}</td>
       <td>${e.rom_last_avg == null ? "–" : `<span class="num">${Math.round(e.rom_last_avg)}°</span> <span class="xs ${e.rom_vs_baseline >= 0 ? "" : "muted"}" style="${e.rom_vs_baseline >= 0 ? "color:var(--good)" : ""}">(${e.rom_vs_baseline >= 0 ? "+" : ""}${Math.round(e.rom_vs_baseline)}°)</span>`}</td>
-      <td class="r"><div class="row" style="justify-content:flex-end">${b.session_id ? `<a class="btn small secondary" href="#/session/${b.session_id}">Source session</a>` : ""}<button class="btn small danger-outline" data-blclear="${esc(b.exercise)}">Clear</button></div></td></tr>`; }).join("")}
+      <td class="r"><div class="row" style="justify-content:flex-end">${b.session_id ? `<a class="btn small secondary" href="#/session/${b.session_id}">Source session</a>` : ""}<button class="btn small danger-outline" data-blclear="${esc(b.exercise)}">Clear</button></div></td></tr>
+      ${b.update ? `<tr class="bl-up"><td colspan="6"><div class="alert info">${icon("trend-up")}<div class="grow"><b>Update suggested.</b> The last ${b.update.sessions.length} sessions all moved clearly more than the baseline: about ${Math.round(b.update.recent_rom)}° against ${Math.round(b.update.count_rom)}° (+${Math.round(b.update.gain)}°).
+        <div class="xs" style="margin-top:4px">Sessions: ${b.update.sessions.map((id, i) => `<a href="#/session/${id}">${i + 1}</a>`).join(" · ")}</div></div>
+        <div class="row" style="gap:.5rem;flex-shrink:0"><button class="btn small secondary" data-blnot="${b.id}">Not now</button><button class="btn small" data-blupd="${b.id}">Update baseline</button></div></div></td></tr>` : ""}`; }).join("")}
     </tbody></table></div>` : empty("No personal baseline", "Open a supervised session and approve its repetitions to judge this patient against their own movement.", { ic: "target" })}
-    <div class="panel-foot xs muted">With a baseline, an accepted smaller range of motion is no longer reported as a mistake; posture errors still are.</div></section>`;
+    <div class="panel-foot xs muted">With a baseline, an accepted smaller range of motion is no longer reported as a mistake; posture errors still are. When the patient's last 3 sessions all move clearly more than the baseline (at least 30 % and 8° more), an update is suggested here; nothing changes until you accept it.</div></section>`;
 }
 
 const trendText = (label, v) => {

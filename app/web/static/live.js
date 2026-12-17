@@ -1,6 +1,7 @@
 // Live exercise session: camera (or a video file) -> MediaPipe in the browser -> landmarks to the server over a
 // WebSocket -> repetition count, score and feedback back from the server.
 import { api, askConfirm, esc, icon, pageHead, scoreBg, scoreColor, scorePill, sideText, state, toast, FACTOR } from "./ui.js";
+import { celebrate } from "./fx.js";
 import { brightness, cameraView, detect, draw, framing, loadPose, poseInfo, poseModel, visibility, PART_JOINTS } from "./pose.js";
 
 // one pose for the server: world landmarks (metres) + how well each landmark is seen (see pose.js visibility)
@@ -290,6 +291,7 @@ export async function liveView(root, opts) {
       toast("Session saved");
     }
     root.querySelector("#setup").replaceWith(box);
+    if (s.reps >= 3 && s.mean_score >= 85) setTimeout(() => celebrate(), 250);   // a great session deserves confetti
     root.querySelector("#stop").classList.add("hide");
     root.querySelector("#restart").classList.add("hide");
     const redo = box.querySelector("#redo");

@@ -179,6 +179,56 @@ repetitions also shrinks their mistakes, so this simulation underrates error det
 On a real squat recording at half range (`app/tests/test_baseline.py`), flagged correct repetitions drop from 58 % to
 8 %, while a 30 deg forward lean is still flagged on every repetition.
 
+### Updating the baseline as the patient improves (Milestone 12, `scripts/m12_baseline_update_eval.py`)
+
+A baseline is a snapshot of one session. A patient whose range grows from 40 % to full range would keep being judged
+against the old, smaller range until the doctor set a new baseline by hand. Now the app suggests the update:
+
+* **Rule** (`app/server/baseline.py: update_due`): the patient's last **3** sessions of that exercise and side since
+  the baseline (each with at least 5 repetitions) all moved at least **30 % and 8 deg** more than the baseline range.
+  Only improvements - a smaller range is never adopted automatically.
+* **Doctor screens:** "Needs attention" on the home page ("Squat: range +21 deg over 3 sessions - update the
+  baseline?"), a notice on the patient's overview and the suggestion in the Baselines tab with links to the three
+  sessions. **Update baseline** first shows exactly what would be saved (repetitions, new range); the new baseline
+  comes from those sessions' repetitions - each session's default choice (outliers left out), half repetitions and
+  repetitions the doctor marked incorrect left out, every session contributing equally (at most 15). **Not now**
+  hides it until three newer sessions are again clearly beyond the baseline. Nothing changes until the doctor accepts;
+  each update is in the audit log and the card shows "Updated from 22 deg ...".
+
+**Choosing the rule (part A).** 55 simulated patients (every REHAB24-6 person, exercise and side; counter from other
+people), 20 repeats each. A session at range level R is one of the person's recordings, every repetition scaled to
+R x a day-to-day factor (sd 7 %, or 12 % as a stress test) x a repetition factor (sd 5 %), counted by the live
+counter, the same camera in every session of a patient. 14,590 simulated patient histories:
+
+| 3 sessions, 30 % and 8 deg (chosen) | |
+|---|---|
+| Patient does not change (40 / 60 / 100 % range, or one good day): suggested anyway | 4.6 % on average (2-3 % at 7 % day-to-day variation, 5-8 % at 12 %) |
+| Range 40 % -> 60 % / 80 % / 100 %: suggested within 8 sessions | 72 % / 91 % / 97 % |
+| Range 60 % -> 100 % | 88 % |
+| Range rising steadily from 40 % to 100 % | 96 %, when the patient is at about 65 % |
+| Suggested before the improvement happened | 1 % |
+
+A suggestion comes 3 sessions after the improvement (the minimum). 20 % instead of 30 % caught the same improvements
+with more false suggestions (6.4 %, at worst 12 %); 4 sessions instead of 3 halved them (2.4 %) at the cost of a
+session's delay and fewer detections. Results are similar for front, 45 deg and side-on cameras (false 4.2 / 4.8 /
+4.9 %); arm V-W (10 %) and arm abduction (7 %) vary most from day to day. Full grid: `results/m12/update_rule_grid.csv`.
+
+**Does updating help (part B, as Milestone 9).** Baseline set at 40 % range, the patient now moves through the full
+range; scored with the old baseline vs the updated one (built as the app suggests it):
+
+| Baseline at 40 % range, patient now at full range | No baseline | Old baseline | Updated |
+|---|---|---|---|
+| Correct full-range reps flagged | 27.7 % | 31.4 % | 27.4 % |
+| Median score of correct full-range reps | 90.1 | 85.2 | 90.0 |
+| Incorrect full-range reps flagged | 68.5 % | 71.7 % | 68.0 % |
+| Patient falls back to the old 40 % range: told to move further | 54 % | 2 % | 6 % |
+
+The old baseline costs a patient who improved about 5 points per correct repetition; the update removes that. It
+only partly restores "move further" feedback for a patient who slips back to the old range (2 % -> 6 %) - the in-session
+half-repetition check (below) covers slipping within a session. Counting is the same with either baseline (recall 98 %).
+The simulation scales whole repetitions and has no real day-to-day data, so the false-suggestion rate is an estimate;
+the doctor confirms every update.
+
 ## Half repetitions and out-of-view joints
 
 * **Half repetitions** (`scripts/m11_half_rep_eval.py`, models trained on other people): a half repetition used to score
@@ -310,6 +360,9 @@ used only for patients filmed side-on ("matched"). 42 doctors, everyone else as 
 | 7 | Live repetition counting (slow devices, adaptive counter, side detection) | this README, `results/m7/` |
 | 8 | Doctor-created exercises (record, review, publish, learning stage) | this README, `docs/custom_exercises_design.md`, `results/m8/` |
 | 9 | Personal baseline reworked for scoring v2 | this README, `results/m9/` |
+| 10 | Recording review synced to video; second camera view evaluated (removed) | this README, `results/m10/` |
+| 11 | Half repetitions, out-of-view joints, session and program management | this README, `results/m11/` |
+| 12 | Baseline update suggestions as the patient improves | this README, `results/m12/` |
 
 All five milestones are done; each folder holds the report and slides as .docx/.pptx and .pdf.
 `deliverables/Final/` holds a 12-slide final-review deck (HTML + PDF; also imported into Adobe Express).

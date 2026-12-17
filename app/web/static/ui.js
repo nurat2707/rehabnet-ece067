@@ -91,7 +91,7 @@ const P = {
   "file-text": '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/>',
   sliders: '<path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/>',
 };
-export const icon = (name, cls = "") => `<svg class="icon ${cls}" viewBox="0 0 24 24" aria-hidden="true">${P[name] || ""}</svg>`;
+export const icon = (name, cls = "") => `<svg class="icon ${cls}" data-i="${name}" viewBox="0 0 24 24" aria-hidden="true">${P[name] || ""}</svg>`;
 
 // ------------------------------------------------------------------ small building blocks
 const AV = ["#0d7a71", "#155eef", "#7a5af8", "#c11574", "#b54708", "#027a48", "#3538cd", "#d92d20"];
@@ -213,7 +213,7 @@ export function lineChart(series, { height = 220, ymin = 0, ymax = 100, ylabel =
   series.forEach((s, i) => {
     const pts = s.points.filter((p) => p.y !== null && p.y !== undefined && isFinite(p.y));
     if (!pts.length) return;
-    paths += `<polyline fill="none" stroke="${s.color}" stroke-width="${pts.length > 60 ? 1.6 : 2.4}" stroke-linejoin="round" points="${pts.map((p) => `${sx(+p.x)},${sy(p.y)}`).join(" ")}"/>`;
+    paths += `<polyline class="draw" pathLength="1" style="--d:${i * 0.15}s" fill="none" stroke="${s.color}" stroke-width="${pts.length > 60 ? 1.6 : 2.4}" stroke-linejoin="round" points="${pts.map((p) => `${sx(+p.x)},${sy(p.y)}`).join(" ")}"/>`;
     if (pts.length <= 60) paths += pts.map((p) => `<circle cx="${sx(+p.x)}" cy="${sy(p.y)}" r="3.6" fill="${s.color}"><title>${esc(s.name)}: ${Math.round(p.y)}</title></circle>`).join("");
     legend += `<span class="row" style="gap:.3rem"><span style="width:12px;height:12px;border-radius:3px;background:${s.color};display:inline-block"></span>${esc(s.name)}</span>`;
   });
@@ -231,7 +231,7 @@ export function barChart(items, { height = 160, max = 100, color = "#0F766E" } =
     const h = it.value == null ? 0 : (Math.min(it.value, max) / max) * (H - B - T);
     const x = 10 + i * bw;
     const bwi = Math.min(bw * 0.7, 56);
-    return `<rect x="${x + (bw - bwi) / 2}" y="${H - B - h}" width="${bwi}" height="${h}" rx="4" fill="${it.color || color}"><title>${esc(it.label)}: ${it.value ?? "–"}</title></rect>
+    return `<rect class="grow-bar" style="--d:${i * 0.04}s" x="${x + (bw - bwi) / 2}" y="${H - B - h}" width="${bwi}" height="${h}" rx="4" fill="${it.color || color}"><title>${esc(it.label)}: ${it.value ?? "–"}</title></rect>
       <text x="${x + bw / 2}" y="${H - 8}" text-anchor="middle" font-size="11" fill="#98a2b3">${esc(it.label)}</text>
       ${it.value != null ? `<text x="${x + bw / 2}" y="${H - B - h - 4}" text-anchor="middle" font-size="11" fill="#475467">${Math.round(it.value)}</text>` : ""}`;
   }).join("")}</svg>`;

@@ -8,8 +8,8 @@ import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, ROOT)
+from app.tests.test_api import activate_patient, client, login, make_doctor  # noqa: E402  (sets up the test env first)
 from app.server.db import Assignment, AuditLog, RepLabel, Session as ExSession, SessionLocal, now  # noqa: E402
-from app.tests.test_api import activate_patient, client, login, make_doctor  # noqa: E402
 
 
 def setup_patient(doc_name, pat_name):

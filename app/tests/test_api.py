@@ -11,7 +11,8 @@ import numpy as np
 import pyotp
 import pytest
 
-TMP = tempfile.mkdtemp(prefix="rehabnet_test_")
+TMP = os.environ.get("REHABNET_TEST_TMP") or tempfile.mkdtemp(prefix="rehabnet_test_")   # set by conftest.py
+os.environ["REHABNET_TEST_TMP"] = TMP
 os.environ["REHABNET_ENV"] = "development"          # two-factor optional for doctors in these tests
 os.environ["REHABNET_DATA_DIR"] = TMP
 os.environ["REHABNET_DB_URL"] = "sqlite:///" + os.path.join(TMP, "t.db").replace("\\", "/")

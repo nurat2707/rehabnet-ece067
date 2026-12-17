@@ -1,0 +1,7 @@
+r_b,thresholds,recall,precision
+0.4,general,0.982,0.906
+0.4,old,0.987,0.894
+0.4,updated,0.982,0.906
+0.6,general,0.973,0.891
+0.6,old,0.973,0.889
+0.6,updated,0.973,0.891

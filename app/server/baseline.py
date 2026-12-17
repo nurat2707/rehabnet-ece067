@@ -12,6 +12,11 @@ In later sessions of that exercise the approved repetitions
     range is no longer reported as a mistake, a repetition that differs from the patient's OWN approved movement
     still is (scripts/m9_baseline_eval.py),
   * adapt the repetition counter when the patient's range is clearly smaller than the reference.
+
+Milestone 12: the baseline is a snapshot, so a patient who improves keeps being judged against their old, smaller
+range. When the patient's last UPDATE_SESSIONS sessions all moved clearly more than the baseline (update_due), the
+doctor is offered an updated baseline built from those sessions' repetitions (baseline_from_sessions); nothing changes
+until the doctor accepts it. Thresholds chosen with scripts/m12_baseline_update_eval.py.
 """
 from __future__ import annotations
 
@@ -41,10 +46,11 @@ def _count_signal(seg, exercise, side):
     return count_series(exercise, a, side)
 
 
-def select_baseline_reps(segs, exercise: str, side) -> list[int]:
+def select_baseline_reps(segs, exercise: str, side, ordered: bool = False) -> list[int]:
     """Default choice of baseline repetitions (indices into segs): all of them except outliers - a repetition much
     shorter/longer or much smaller/larger than the patient's typical one, or with an unusual shape (DTW distance to
-    the most typical repetition beyond median + 3 MAD). At most MAX_REPS, the most typical first."""
+    the most typical repetition beyond median + 3 MAD). At most MAX_REPS, the most typical ones; in session order,
+    or most typical first with ordered=True."""
     from dtaidistance import dtw
     sig = [_count_signal(s, exercise, side) for s in segs]
     n = len(sig)
@@ -60,8 +66,8 @@ def select_baseline_reps(segs, exercise: str, side) -> list[int]:
     d = D[medoid]
     mad = max(np.median(np.abs(d - np.median(d))), 0.05 * max(np.median(rom), 1.0))
     ok &= d <= np.median(d) + 3 * mad
-    keep = [i for i in np.argsort(d) if ok[i]][:MAX_REPS]
-    return sorted(int(i) for i in keep)
+    keep = [int(i) for i in np.argsort(d) if ok[i]][:MAX_REPS]
+    return keep if ordered else sorted(keep)
 
 
 def baseline_from_session(data: dict, exercise: str, side, keep: list[int] | None = None) -> dict | None:
@@ -83,6 +89,50 @@ def baseline_from_session(data: dict, exercise: str, side, keep: list[int] | Non
     return dict(exercise=exercise, side=side, reps=segs, rep_numbers=[r["n"] for r, _ in chosen],
                 signal_names=list(names), count_rom=None if rom is None else round(rom, 1),
                 mean_score=round(float(np.mean([r["score"] for r, _ in chosen])), 1))
+
+
+# ------------------------------------------------------------------ baseline update suggestion (Milestone 12)
+UPDATE_SESSIONS = 3      # consecutive sessions that must all be clearly beyond the baseline
+UPDATE_MARGIN = 0.3      # "clearly": at least this fraction of the baseline range more ...
+UPDATE_MIN_DEG = 8.0     # ... and at least this many degrees more
+
+
+def update_due(base_rom, roms, k: int = UPDATE_SESSIONS, margin: float = UPDATE_MARGIN,
+               min_deg: float = UPDATE_MIN_DEG) -> bool:
+    """roms: the range of motion (degrees) of the usable sessions since the baseline (or since the doctor last
+    dismissed a suggestion), oldest first. True when the last k all moved at least max(min_deg, margin x baseline)
+    more than the baseline. Only improvements: a smaller range is never adopted automatically."""
+    if base_rom is None or len(roms) < k:
+        return False
+    need = base_rom + max(min_deg, margin * base_rom)
+    return all(r is not None and r >= need for r in roms[-k:])
+
+
+def baseline_from_sessions(sessions: list, exercise: str, side, drop: set | None = None) -> dict | None:
+    """A baseline from several sessions' repetitions: sessions = [(session_id, data)], drop = {(session_id, rep n)}
+    the app must not use (repetitions the doctor marked incorrect; half repetitions are left out too). Each session
+    gets the app's default choice (all except outliers, as when a baseline is set from one session); the sessions
+    then contribute in turn, most typical repetitions first, up to MAX_REPS - so every session counts equally."""
+    picks = []
+    for sid, data in sessions:
+        pairs = [(r, seg) for r, seg in zip((data or {}).get("reps", []), (data or {}).get("segments", []))
+                 if (sid, r["n"]) not in (drop or set()) and not any(m.get("code") == "half_rep" for m in r.get("feedback", []))]
+        order = select_baseline_reps([seg for _, seg in pairs], exercise, side, ordered=True)
+        picks.append([(sid, pairs[i][0], pairs[i][1]) for i in order])
+    chosen = []
+    for k in range(MAX_REPS):
+        for lst in picks:
+            if k < len(lst) and len(chosen) < MAX_REPS:
+                chosen.append(lst[k])
+    if len(chosen) < MIN_REPS:
+        return None
+    reps = [dict(n=i + 1, score=r["score"]) for i, (_, r, _) in enumerate(chosen)]
+    names = next((d.get("signal_names") for _, d in sessions if d and d.get("signal_names")), None)
+    out = baseline_from_session(dict(reps=reps, segments=[seg for _, _, seg in chosen], signal_names=names), exercise,
+                                side, keep=[r["n"] for r in reps])
+    if out is not None:
+        out["rep_numbers"] = [[sid, r["n"]] for sid, r, _ in chosen]
+    return out
 
 
 def _reps(data):
