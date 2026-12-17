@@ -238,6 +238,7 @@ class LiveSession(FrameResampler):
     hidden_frames: int = 0                                # frames skipped: the counted joints were not in the picture
     full_roms: list = field(default_factory=list)         # movement size of this session's full repetitions
     _hidden_msg_t: float = -1e12
+    wrong_side_hints: int = 0                             # times the patient was told to use the prescribed side
 
     def __post_init__(self):
         ex = get_exercise(self.exercise)
@@ -253,6 +254,17 @@ class LiveSession(FrameResampler):
         self.counter = live_counter(self.thresholds or ref["thresholds"], **ref.get("counter", {}))
         self._sides = ("l", "r") if self.auto_side else None
         self._side_evidence, self._side_reps = 0.0, 0
+        # a prescribed side: a second counter watches the other side, so a patient exercising the wrong arm or leg
+        # is told so instead of seeing nothing counted (the prescription says which side counts)
+        self._other, self._other_seen, self._other_pending, self._last_main_end, self._wrong_t = None, True, [], -1000, -1000
+        self._other_unmatched = 0
+        if ex.sided and not self.auto_side:
+            o = "l" if self.side == "r" else "r"
+            try:
+                ro = reference(self.exercise, o)
+                self._other = (o, live_counter(ro["thresholds"], **ro.get("counter", {})))
+            except (KeyError, OSError):
+                self._other = None
         self.count_signal: list = []                       # the 10 Hz counting signal (for trimming repetitions)
         self.quality = self.personal_quality or quality_model(self.exercise)
         self._filter = OneEuro(fps=RATE, min_cutoff=1.5, beta=0.01)
@@ -269,6 +281,9 @@ class LiveSession(FrameResampler):
         """As FrameResampler.add_frame. vis (optional, 33 scores): while the joints this exercise is counted on are
         not in the picture the frame is skipped - nothing is counted or scored - and the patient is told why."""
         if world is not None and vis is not None:
+            if self._other is not None:        # the other side's guessed joints must not trigger the wrong-side hint
+                self._other_seen = all(visible_enough(vis, landmarks_needed(resolve(a, self._other[0])))
+                                       for a in get_exercise(self.exercise).count_angle)
             need = self._needed()
             if not any(visible_enough(vis, n) for n in need):
                 self.hidden_frames += 1
@@ -293,6 +308,10 @@ class LiveSession(FrameResampler):
         if rep is not None and self._sides is not None and self._side_reps < 5:
             events += self._decide_side(rep)
         if rep is not None:
+            self._last_main_end, self._other_unmatched = rep.end, 0
+        if self._other is not None:
+            events += self._watch_other_side(a, len(self.angles) - 1)
+        if rep is not None:
             self._waiting.append(rep)
             events.append(dict(type="rep_counted", count=self.counter.count, target=self.target_reps,
                                progress=float(np.clip(rep.peak_progress, 0, 1.5))))
@@ -305,6 +324,28 @@ class LiveSession(FrameResampler):
         events.append(dict(type="tick", count=self.counter.count,
                            progress=float(np.clip(self.counter.th.progress(self.counter._ema if self.counter._ema is not None else x), -0.2, 1.5))))
         return events
+
+    def _watch_other_side(self, a, t: int) -> list[dict]:
+        """Two repetitions in a row by the other side with none by the prescribed side (each judged 1.5 s later, as the
+        two sides can finish a repetition a moment apart): tell the patient, every 6 s at most. One unmatched
+        repetition is not enough: in side-on videos the hidden far arm's guessed angles sometimes look like one
+        (app/README: Milestone 13)."""
+        o, oc = self._other
+        orep = oc.update(count_value(self.exercise, a, o))
+        if orep is not None and self._other_seen:
+            self._other_pending.append(orep)
+        due = [r for r in self._other_pending if t - r.end >= 15]
+        if not due:
+            return []
+        self._other_pending = [r for r in self._other_pending if t - r.end < 15]
+        for r in due:      # two of the other side's repetitions in a row with none of the prescribed side
+            self._other_unmatched = 0 if self._last_main_end >= r.start - 5 else self._other_unmatched + 1
+        if self._other_unmatched < 2 or t - self._wrong_t < 60:
+            return []
+        self._wrong_t, self._other_unmatched = t, 0
+        self.wrong_side_hints += 1
+        part = part_text(landmarks_needed(resolve(get_exercise(self.exercise).count_angle[0], self.side)))
+        return [dict(type="wrong_side", side=self.side, limb={"arms": "arm", "legs": "leg"}.get(part, "side"))]
 
     def _decide_side(self, rep) -> list[dict]:
         """Accumulate side evidence over the first 5 repetitions (cue from exercises.SIDE_CUE: the moving shoulder,

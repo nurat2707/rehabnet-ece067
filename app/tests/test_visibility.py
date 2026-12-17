@@ -98,3 +98,71 @@ def test_websocket_pauses_and_ignores_malformed_visibility():
     # malformed visibility is ignored (counted as before), never trusted
     ev = session(frames(hidden=range(23, 33)), bad_vis=True)
     assert sum(e["type"] == "rep_counted" for e in ev) >= 6
+
+
+def _recording(hidden=()):
+    """[t_ms, world, vis] of repetitions 1-8 of the same squat recording (the doctor's recording of an exercise)."""
+    import pandas as pd
+    seg = pd.read_csv(os.path.join(ROOT, "data", "rehab24_6", "Segmentation.csv"), sep=";")
+    seg = seg.query("video_id == 'PM_022'").sort_values("repetition_number")
+    lo, hi = (seg.first_frame.iloc[0] - 45) * 1000 / 30, (seg.last_frame.iloc[7] + 45) * 1000 / 30
+    return [[t, w, v] for t, w, v in frames(hidden) if lo <= t <= hi]
+
+
+@needs_data
+def test_doctor_recording_needs_the_joints_in_view():
+    """A doctor recording an exercise while sitting close to the laptop: the guessed legs wobbled and were taken as
+    the moving joints (8 "squats" found). Now the recording is refused and nothing is saved; the same recording
+    with the legs in view is analysed as before, and building (which re-analyses the stored recording) agrees."""
+    make_doctor("doc_vis_rec")
+    doc = login("doc_vis_rec", "doctor-pass-123")
+    cx = client.post("/api/custom_exercises", json=dict(name="Sitting test squat", instructions="Squat.", region="legs",
+                                                         sided=False, view="front"), headers=doc).json()
+    url = f"/api/custom_exercises/{cx['id']}/recordings"
+    legs = list(range(23, 33))
+    r = client.post(url, headers=doc, json=dict(kind="correct", n_reps=8, view="front", frames=_recording(hidden=legs)))
+    assert r.status_code == 400 and "couldn't see your legs" in r.text, r.text
+    assert client.get(f"/api/custom_exercises/{cx['id']}", headers=doc).json()["recordings"] == []
+    # an older browser without visibility: analysed as before
+    old = [[t, w] for t, w, v in _recording()]
+    from app.server.custom import pack_frames, seen_angles, unpack_vis
+    assert unpack_vis(pack_frames([(t, w) for t, w in old])) is None and seen_angles(None) is None
+    r = client.post(url, headers=doc, json=dict(kind="correct", n_reps=8, view="front", frames=_recording()))
+    assert r.status_code == 200, r.text
+    an = r.json()["analysis"]
+    assert an["n_found"] == 8 and an["ok"], an["gates"]
+    b = client.post(f"/api/custom_exercises/{cx['id']}/build", headers=doc)
+    assert b.status_code == 200 and b.json()["report"]["counted"] == 8, b.text
+    # a mistake recording whose counted joints are out of view is refused too
+    m = client.post(url, headers=doc, json=dict(kind="mistake", n_reps=0, text="Keep your back straight",
+                                                view="front", frames=_recording(hidden=legs)))
+    assert m.status_code == 400 and "couldn't see" in m.text, m.text
+
+
+ARM = os.path.join(ROOT, "data", "mp_rehab24", "full_every3", "Ex1", "PM_001_c17.npz")
+
+
+@pytest.mark.skipif(not os.path.exists(ARM), reason="REHAB24-6 data not available")
+def test_wrong_arm_is_pointed_out():
+    """Arm abduction prescribed for one arm: a patient raising the other arm saw nothing counted and no reason. Now
+    they are told which arm counts; with the prescribed arm nothing changes (PM_001 raises the right arm)."""
+    from app.server.engine import LiveSession
+    z = np.load(ARM)
+    hw = z["hw"].astype(float)
+    fr = []
+    for f, w, im in zip(z["frame"], z["world"].astype(float), z["img"].astype(float)):
+        if np.isfinite(w).all():
+            x, y = im[:, 0] / hw[1], im[:, 1] / hw[0]
+            inside = (x >= -0.01) & (x <= 1.01) & (y >= -0.01) & (y <= 1.01)
+            fr.append((float(f) * 1000 / 30, w.tolist(), np.where(inside, im[:, 3], 0.0).tolist()))
+
+    def go(side):
+        live = LiveSession("arm_abduction", side, 100)
+        return [e for t, w, v in fr for e in live.add_frame(t, w, v)]
+    right, wrong = go("r"), go("l")
+    assert sum(e["type"] == "rep_counted" for e in right) >= 8 and not any(e["type"] == "wrong_side" for e in right)
+    hints = [e for e in wrong if e["type"] == "wrong_side"]
+    assert not any(e["type"] == "rep_counted" for e in wrong) and hints
+    assert hints[0]["side"] == "l" and hints[0]["limb"] == "arm"
+    ts = [i for i, e in enumerate(wrong) if e["type"] == "wrong_side"]
+    assert len(ts) <= 1 + (fr[-1][0] - fr[0][0]) / 6000          # not more often than every 6 s

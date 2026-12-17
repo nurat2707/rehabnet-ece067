@@ -117,10 +117,18 @@ def _mean_curve(A, reps, n=20):
     return np.mean(curves, 0) if curves else None
 
 
-def find_counting_signal(S: np.ndarray, n_stated: int, region: str) -> dict:
+def region_angles(region: str, seen=None) -> list[str]:
+    """Joint angles of the body region that may count the exercise; with seen (angle names the camera saw clearly,
+    canonical side), only those. MediaPipe still guesses joints outside the picture, and the guesses wobble: counted,
+    the wobble looks like repetitions (a doctor sitting close to the laptop "did" 8 squats)."""
+    names = REGION_ANGLES.get(region, ANGLE_NAMES)
+    return [n for n in names if seen is None or n in seen]
+
+
+def find_counting_signal(S: np.ndarray, n_stated: int, region: str, seen=None) -> dict:
     """Weights over ANGLE_NAMES (+ centre) of the counting signal for this recording; see the module docstring."""
     A, mu = _fill_angles(S)
-    allowed = [ANGLE_NAMES.index(n) for n in REGION_ANGLES.get(region, ANGLE_NAMES)]
+    allowed = [ANGLE_NAMES.index(n) for n in (region_angles(region, seen) or region_angles(region))]
     mask = np.zeros(NA)
     mask[allowed] = 1.0
     seeds = []
@@ -151,12 +159,12 @@ def find_counting_signal(S: np.ndarray, n_stated: int, region: str) -> dict:
 
 
 # ------------------------------------------------------------------ analysis of a recording
-def analyse(S: np.ndarray, n_stated: int, region: str, sided: bool, side: str | None) -> dict:
+def analyse(S: np.ndarray, n_stated: int, region: str, sided: bool, side: str | None, seen=None) -> dict:
     """Analyse the doctor's recording (10 Hz rows, SIGNAL_NAMES columns, as recorded - not yet mirrored).
     Returns the counting signal (canonical side), the repetitions found, per-repetition details and the gates."""
     side = side if sided else None
     C = canonical_signals(S, side, sided)
-    cs = find_counting_signal(C, n_stated, region)
+    cs = find_counting_signal(C, n_stated, region, seen)
     x, th0 = cs["x"], RepThresholds(cs["rest"], cs["peak"], tau=LIVE_TAU)
     reps = []
     for r in cs["reps"]:

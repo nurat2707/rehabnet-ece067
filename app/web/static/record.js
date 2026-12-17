@@ -2,7 +2,7 @@
 // body landmarks of every frame are uploaded when the doctor stops. As for patients, the video never leaves the
 // device. Also: the animated figure used as the demonstration of a custom exercise.
 import { api, esc, icon, pageHead, toast } from "./ui.js";
-import { cameraView, detect, draw, framing, loadPose, poseInfo } from "./pose.js";
+import { cameraView, detect, draw, framing, loadPose, poseInfo, visibility } from "./pose.js";
 
 // Videos of the doctor's recordings, kept only in this browser tab (never uploaded) for the review screen:
 // recording id -> { url, mirror, saved }. The landmark times are on the same clock as the video (0 = start).
@@ -92,6 +92,9 @@ export function recordView(root, { cx, kind, planned = 8, onDone, stepper = "" }
   let videoRec = null, fileUrl = null;
   const show = (t, ms = 3500) => { msg.textContent = t; msg.classList.remove("hide"); clearTimeout(msg._h); if (ms) msg._h = setTimeout(() => msg.classList.add("hide"), ms); };
   const world = (res) => res ? res.world.map((p) => [+p.x.toFixed(4), +p.y.toFixed(4), +p.z.toFixed(4)]) : null;
+  // one pose for the server: time, world landmarks, and how well each landmark is seen (0 = outside the picture),
+  // so joints the camera cannot see are never taken as the moving joints
+  const pose = (ms, res) => [Math.round(ms), world(res), res ? visibility(res.img) : null];
   const clock = (ms) => { const s = Math.floor(ms / 1000); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; };
 
   async function open(kindSrc, file) {
@@ -132,7 +135,7 @@ export function recordView(root, { cx, kind, planned = 8, onDone, stepper = "" }
         if (recording && f.ok) okFrames++;
       }
       if (recording && now - last >= 60) {
-        last = now; frames.push([Math.round(now - t0), world(res)]); n++;
+        last = now; frames.push(pose(now - t0, res)); n++;
         $("#clock").textContent = clock(now - t0); $("#frames").textContent = `${n} poses recorded`;
         if (fps && fps < 10 && now - lastMsg > 8000) { show(`Only ${fps.toFixed(0)} poses per second on this device - move slowly, or close other programs.`); lastMsg = now; }
       }
@@ -148,7 +151,7 @@ export function recordView(root, { cx, kind, planned = 8, onDone, stepper = "" }
       const res = detect(vid);
       draw(ctx, res?.img, cv.width, cv.height);
       if (res && framing(res.img).ok) okFrames++;
-      frames.push([Math.round(t * 1000), world(res)]); n++;
+      frames.push(pose(t * 1000, res)); n++;
       if (n % 10 === 0) { $("#clock").textContent = clock(t * 1000); $("#frames").textContent = `${n} poses`; }
     }
     recording = false;

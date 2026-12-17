@@ -23,14 +23,14 @@ from pydantic import BaseModel, Field
 
 from rehabnet.core import custom as cc
 from rehabnet.core.angles import ANGLE_NAMES
-from rehabnet.core.exercises import Exercise, get_exercise, register_custom, resolve, unregister_custom
+from rehabnet.core.exercises import Exercise, _swap, get_exercise, register_custom, resolve, unregister_custom
 from rehabnet.core.pipeline import segment_stream
 
 from . import security as sec
 from .config import CUSTOM_DIR
 from .db import Assignment, CustomExercise, CustomRecording, RepLabel, User, now
 from .db import Session as ExSession
-from .engine import LiveSession, forget_custom, signals_and_times, signals_from_frames
+from .engine import LiveSession, forget_custom, landmarks_needed, part_text, signals_and_times, signals_from_frames
 from .ratelimit import limiter
 
 router = APIRouter()
@@ -39,6 +39,7 @@ MAX_FRAMES = 6000            # ~6 min at 16 poses/s
 MAX_RECORDINGS = 8
 LEARN_MIN = dict(reps=40, incorrect=10, patients=2)
 REGIONS = tuple(cc.REGION_ANGLES)
+SEEN_FRAC = 0.8              # a joint counts as "in the picture" when inside it in >= 80 % of the recording's poses
 
 
 # ------------------------------------------------------------------ helpers shared with main.py
@@ -111,15 +112,62 @@ def models_path(key: str) -> str:
 
 
 # ------------------------------------------------------------------ recordings (encrypted landmark frames)
-def pack_frames(frames) -> bytes:
+def pack_frames(frames, vis=None) -> bytes:
+    """frames: [(t_ms, world | None)]; vis (optional): per frame the 33 visibility scores sent by the browser, or None."""
     t = np.array([f[0] for f in frames], float)
     W = np.full((len(frames), 33, 3), np.nan, np.float32)
     for i, (_, w) in enumerate(frames):
         if w is not None:
             W[i] = np.asarray(w, np.float32)
+    arrays = dict(t=t, w=W)
+    if vis is not None:
+        V = np.full((len(frames), 33), np.nan, np.float32)
+        for i, v in enumerate(vis):
+            if v is not None and frames[i][1] is not None:
+                V[i] = np.asarray(v, np.float32)
+        arrays["v"] = V
     buf = io.BytesIO()
-    np.savez_compressed(buf, t=t, w=W)
+    np.savez_compressed(buf, **arrays)
     return sec.encrypt_bytes(buf.getvalue())
+
+
+def unpack_vis(blob: bytes):
+    """Per-frame visibility of a stored recording ([33 scores] or None per frame); None for recordings made before
+    the browser sent visibility (they are analysed as before)."""
+    z = np.load(io.BytesIO(sec.decrypt_bytes(blob)))
+    if "v" not in z.files:
+        return None
+    return [None if np.isnan(v).any() else v.tolist() for v in z["v"]]
+
+
+def seen_angles(vis) -> set[str] | None:
+    """Joint angles (as recorded) whose landmarks were all inside the picture in >= SEEN_FRAC of the poses; None when
+    the recording has no visibility. Only "outside the picture" excludes a joint: in a side-on recording the far arm
+    is hidden behind the body (low visibility, but in the picture), and excluding it made counting slightly worse;
+    with this rule all 130 REHAB24-6 recordings are analysed exactly as before (Milestone 13 in the README)."""
+    if vis is None:
+        return None
+    rows = [v for v in vis if v is not None]
+    if not rows:
+        return set()
+    return {n for n in ANGLE_NAMES
+            if sum(min(v[i] for i in landmarks_needed(n)) > 0 for v in rows) >= SEEN_FRAC * len(rows)}
+
+
+def _canonical_seen(cx, seen):
+    return seen if seen is None or not (cx.sided and cx.side == "l") else {_swap(n) for n in seen}
+
+
+def _not_seen_text(what: str) -> str:
+    return (f"I couldn't see your {what} for most of this recording - they were outside the picture or hidden. "
+            "Move back so the camera sees your whole body, including your feet, then record again.")
+
+
+def _analyse_primary(cx, prim):
+    """(S0, analysis) of the exercise's main recording, as at upload (same joints in view)."""
+    S0 = signals_from_frames(unpack_frames(prim.data_enc))
+    seen = _canonical_seen(cx, seen_angles(unpack_vis(prim.data_enc)))
+    return S0, cc.analyse(S0, prim.n_stated, cx.region, cx.sided, cx.side, seen=seen)
 
 
 def unpack_frames(blob: bytes):
@@ -159,19 +207,23 @@ def _provisional(cx, an, C) -> tuple[Exercise, object, dict]:
     return ex, th, dict(floor=cc.COUNT_FLOOR, floor_frac=cc.COUNT_FLOOR_FRAC)
 
 
-def analyse_recording(s, cx: CustomExercise, frames, kind: str, n_stated: int) -> dict:
+def analyse_recording(s, cx: CustomExercise, frames, kind: str, n_stated: int, vis=None) -> dict:
     S, times = signals_and_times(frames)
     if len(S) < 30:
         raise HTTPException(400, "The recording is too short or no person was seen - record again with your whole body in view.")
+    seen = _canonical_seen(cx, seen_angles(vis))
     prim = _primary(s, cx)
     if kind == "correct" and prim is None:
-        an = cc.analyse(S, n_stated, cx.region, cx.sided, cx.side)
+        if seen is not None and not cc.region_angles(cx.region, seen):
+            raise HTTPException(400, _not_seen_text(cc.REGION_TEXT.get(cx.region, "body")))
+        an = cc.analyse(S, n_stated, cx.region, cx.sided, cx.side, seen=seen)
         an["primary"] = True
     else:
         if prim is None:
             raise HTTPException(400, "Record the correct exercise first.")
-        S0 = signals_from_frames(unpack_frames(prim.data_enc))
-        an0 = cc.analyse(S0, prim.n_stated, cx.region, cx.sided, cx.side)
+        S0, an0 = _analyse_primary(cx, prim)
+        if seen is not None and not set(an0["main"]) <= seen:
+            raise HTTPException(400, _not_seen_text(part_text(set().union(*(landmarks_needed(a) for a in an0["main"])))))
         ex, th, ckw = _provisional(cx, an0, cc.canonical_signals(S0, cx.side, cx.sided))
         C, reps = _segment(S, ex, th, cx.side, ckw)
         from rehabnet.core.exercises import count_series
@@ -203,8 +255,7 @@ def build(s, cx: CustomExercise) -> dict:
     if not correct:
         raise HTTPException(400, "Record the exercise first.")
     prim = correct[0]
-    S0 = signals_from_frames(unpack_frames(prim.data_enc))
-    an0 = cc.analyse(S0, prim.n_stated, cx.region, cx.sided, cx.side)
+    S0, an0 = _analyse_primary(cx, prim)
     C0 = cc.canonical_signals(S0, cx.side, cx.sided)
     inc = _included(prim, an0["reps"])
     if len(inc) < cc.MIN_REPS:
@@ -263,8 +314,9 @@ def self_check(cx, prim, an0, recs, models) -> dict:
 
     def replay(rec):
         live = LiveSession(cx.key, side, 100)
-        for t, w in unpack_frames(rec.data_enc):
-            live.add_frame(t, None if w is None else np.asarray(w).tolist())
+        vis = unpack_vis(rec.data_enc)
+        for i, (t, w) in enumerate(unpack_frames(rec.data_enc)):
+            live.add_frame(t, None if w is None else np.asarray(w).tolist(), None if vis is None else vis[i])
         return live.finish()
     res = replay(prim)
     reps = res["reps"]
@@ -452,20 +504,27 @@ def install(app):
             raise HTTPException(400, "Say how many repetitions you did")
         if body.kind == "mistake" and not body.text.strip():
             raise HTTPException(400, "Write the correction the patient should hear for this mistake")
-        frames = []
+        frames, vis = [], []
         try:
             for f in body.frames:
                 t, w = float(f[0]), f[1]
+                v = f[2] if len(f) > 2 else None        # visibility of the 33 landmarks (browsers since Milestone 13)
                 if w is not None:
                     w = np.asarray(w, float)
                     if w.shape != (33, 3) or not np.isfinite(w).all():
                         w = None
+                if v is not None:
+                    v = np.asarray(v, float)
+                    v = np.clip(v, 0.0, 1.0).tolist() if v.shape == (33,) and np.isfinite(v).all() else None
                 frames.append((t, w))
+                vis.append(v if w is not None else None)
         except Exception:
             raise HTTPException(400, "Malformed recording")
-        an = analyse_recording(s, cx, frames, body.kind, body.n_reps)
+        if not any(v is not None for v in vis):
+            vis = None                                   # an older browser: analysed as before
+        an = analyse_recording(s, cx, frames, body.kind, body.n_reps, vis)
         rec = CustomRecording(exercise_id=cx.id, kind=body.kind, text=body.text.strip(), n_stated=body.n_reps,
-                              view=body.view, analysis=json.dumps(an), data_enc=pack_frames(frames))
+                              view=body.view, analysis=json.dumps(an), data_enc=pack_frames(frames, vis))
         s.add(rec)
         cx.updated = now()
         s.commit()

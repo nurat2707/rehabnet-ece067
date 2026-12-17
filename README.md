@@ -252,6 +252,30 @@ the doctor confirms every update.
   sends how well each joint is seen; while the joints an exercise is counted on are not in the picture, nothing is
   counted or scored and the patient is told "Counting paused: I can't see your legs". On all 130 REHAB24-6
   recordings (front, 45°, side-on) no repetition was lost; at most 2 % of a recording's frames were paused.
+* **Joints out of the picture when the doctor records an exercise** (Milestone 13,
+  `scripts/m13_recording_visibility_eval.py`): the recording screen lacked the same check. A doctor sitting close to
+  the laptop "recorded" 8 squats: the guessed hips moved 8.5° and were taken as the moving joints (the "too small"
+  and "unsteady" warnings did not stop it). The browser now sends visibility with recordings too; joints outside
+  the picture in more than 20 % of the poses cannot become the counting joints, and when none of the chosen body
+  region is in the picture the recording is refused and nothing is saved ("I couldn't see your legs and hips..."). A
+  mistake recording is refused the same way when the exercise's counting joints are out of view. Only "outside the
+  picture" counts: excluding joints that are in the picture but hidden (the far arm in a side-on video) made
+  counting slightly worse, while with this rule all 130 REHAB24-6 recordings, as doctor recordings, are analysed
+  exactly as before (none refused, same repetitions, same joints). Recordings made before keep their old analysis.
+* **Exercising the wrong arm** (Milestone 13, `scripts/m13_wrong_side_eval.py`): with an exercise prescribed for one
+  side, only that side is counted; a patient raising the other arm saw nothing happen. A second counter now
+  watches the other side; after two repetitions there with none on the prescribed side the patient sees and hears
+  "I'm counting your right arm - please use your right arm" (at most every 6 s). Every one-sided REHAB24-6
+  recording replayed with the side the person used and with the other side prescribed:
+
+  | | Hint with the correct side (false alarm) | Hint with the other side prescribed |
+  |---|---|---|
+  | Arm abduction, front / 45° | 0 of 9 / 0 of 8 | 9 of 9 / 8 of 8 |
+  | Arm abduction, side-on | 2 of 9 | 5 of 9 |
+  | Leg abduction, lunge | 0 of 42 | 1 of 42 |
+
+  In side-on videos the hidden arm's guessed angles follow the moving arm, so repetitions of the wrong arm are often
+  counted anyway. Leg abduction and lunges are counted on either leg already (they move both hips / both knees).
 * **Managing sessions and programs:** a patient can start a session over (nothing saved), do it again, or delete
   their own session for 24 hours; the doctor can delete any session of their patients and remove an exercise from a
   patient's program (sessions already done stay in the history). A doctor-created exercise can be deleted while no
@@ -363,6 +387,7 @@ used only for patients filmed side-on ("matched"). 42 doctors, everyone else as 
 | 10 | Recording review synced to video; second camera view evaluated (removed) | this README, `results/m10/` |
 | 11 | Half repetitions, out-of-view joints, session and program management | this README, `results/m11/` |
 | 12 | Baseline update suggestions as the patient improves | this README, `results/m12/` |
+| 13 | Recording needs the joints in view; wrong-arm hint | this README, `results/m13/` |
 
 All five milestones are done; each folder holds the report and slides as .docx/.pptx and .pdf.
 `deliverables/Final/` holds a 12-slide final-review deck (HTML + PDF; also imported into Adobe Express).

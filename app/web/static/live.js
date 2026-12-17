@@ -145,6 +145,9 @@ export async function liveView(root, opts) {
     } else if (e.type === "side") {
       showMsg(`Detected your ${sideText(e.side)} side.`, 3000);
       root.querySelector("#sideLbl").textContent = `(${sideText(e.side)} side)`;
+    } else if (e.type === "wrong_side") {
+      const t = `I'm counting your ${sideText(e.side)} ${e.limb} - please use your ${sideText(e.side)} ${e.limb}.`;
+      showMsg(t, 4500); say(t);
     } else if (e.type === "not_visible") {
       showMsg(`Counting paused: I can't see your ${e.part}. Move back so the camera sees your ${e.part}.`, 3200);
     } else if (e.type === "no_person") {
