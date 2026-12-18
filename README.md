@@ -273,6 +273,21 @@ What the test found, and what changed:
   references (many people). They are now shown against a spread that lets the median correct repetition of another
   person score 75 (`scripts/m14_reference_spread_eval.py`); the form check, which gives the score, is unchanged.
   Sessions recorded before keep the values they were saved with.
+* **Range of motion in the live feedback:** a patient raising the arm a fifth of the doctor's range heard "Good
+  repetition" with 90+ (the form check lets people's ranges differ widely). Now a doctor-created exercise calls a
+  repetition below half the demonstrated range a mistake ("Raise your arm higher (moved 30°, aim for about 95°)",
+  score below 60; fewer than 1 in 12 repetitions of other people doing it fall there), and a built-in exercise caps
+  such a repetition at 79 with the same message (10 % of physiotherapist-correct REHAB24-6 repetitions fall there, so
+  it is not called wrong); below three quarters gives a "next time" tip. Not with a personal baseline.
+* **Feedback:** a good repetition says something about it (full range with the degrees, a steady pace, "3 more to go",
+  halfway) and never repeats the same words twice in a row; the end of each set is announced.
+* **Demonstration:** the animated figure plays the doctor's whole set in real time instead of looping one repetition.
+* **Prescriptions** can be edited (sets, repetitions, sessions per week, side, notes); changes are audit-logged.
+* **Passwords:** hold the eye in a password field to see it.
+* **PDF report** reads like a clinical progress report: patient and clinician details, a written summary with key
+  figures, the programme, progress per exercise (score and range-of-motion chart, corrections), adherence chart,
+  session log, observations generated from the data for the clinician to confirm, and a notes / plan / signature
+  section.
 * **Recording alone:** the start button was locked until the camera saw the doctor - impossible when the doctor is
   the one at the laptop. Start can always be clicked; recording then starts by itself once the camera sees the body
   part (spoken 5-4-3-2-1) and stops by itself when the doctor walks back to the laptop (the walk is cut off).

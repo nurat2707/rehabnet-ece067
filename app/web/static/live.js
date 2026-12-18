@@ -141,6 +141,10 @@ export async function liveView(root, opts) {
       count = e.count; root.querySelector("#count").textContent = count; root.querySelector("#hudCount").textContent = count;
       if (navigator.vibrate) navigator.vibrate(60);
       if (count === tgt) { say("Well done, that was your last repetition."); showMsg("Target reached! You can finish the session.", 5000); }
+      else if (assignment && assignment.sets > 1 && count % assignment.reps === 0 && count < tgt) {
+        const t = `Set ${count / assignment.reps} of ${assignment.sets} done - take a short rest, then carry on.`;
+        showMsg(t, 5000); say(t);
+      }
     } else if (e.type === "rep_scored") {
       addRep(e);
     } else if (e.type === "not_this_exercise") {

@@ -350,7 +350,7 @@ function renderAssignments(el, pid, asg) {
     ${asg.map((a) => `<tr><td><b>${esc(a.name)}</b>${a.custom ? ' <span class="badge accent">custom</span>' : ""}</td><td>${sideText(a.side) || '<span class="subtle">both</span>'}</td>
       <td class="num">${a.sets} × ${a.reps}</td><td class="num">${a.per_week}×</td><td class="small muted" style="max-width:260px">${esc(a.notes) || "–"}</td>
       <td>${a.active ? '<span class="badge good"><span class="dot good"></span>Active</span>' : '<span class="badge">Stopped</span>'}</td>
-      <td class="r"><div class="row" style="justify-content:flex-end;flex-wrap:nowrap"><button class="btn small secondary" data-tog="${a.id}" data-act="${a.active}">${a.active ? "Stop" : "Restart"}</button>
+      <td class="r"><div class="row" style="justify-content:flex-end;flex-wrap:nowrap"><button class="btn small ghost" data-edasg="${a.id}" title="Change the dose, side or notes" aria-label="Edit ${esc(a.name)}">${icon("edit", "sm")}Edit</button><button class="btn small secondary" data-tog="${a.id}" data-act="${a.active}">${a.active ? "Stop" : "Restart"}</button>
         <button class="btn small ghost" data-rmasg="${a.id}" data-name="${esc(a.name)}" title="Remove from the program" aria-label="Remove ${esc(a.name)} from the program">${icon("trash", "sm")}</button></div></td></tr>`).join("")}
     </tbody></table></div>` : empty("Nothing prescribed yet", "Build this patient's program from the exercise library or your own recorded exercises.", { ic: "layers", action: '<button class="btn" id="prescribe3">Prescribe exercise</button>' })}</section>`;
   ["#prescribe2", "#prescribe3"].forEach((id) => { const b = $(id, el); if (b) b.onclick = () => $("#prescribe").click(); });
@@ -360,11 +360,33 @@ function renderAssignments(el, pid, asg) {
     try { await api(`/api/assignments/${b.dataset.rmasg}`, { method: "DELETE" }); toast("Removed from the program"); patientView(pid, "ex"); }
     catch (e) { toast(e.message, 5000); }
   }));
+  el.querySelectorAll("[data-edasg]").forEach((b) => (b.onclick = () => editAssignment(pid, asg.find((a) => a.id === +b.dataset.edasg))));
   el.querySelectorAll("[data-tog]").forEach((b) => (b.onclick = async () => {
     try { await api(`/api/assignments/${b.dataset.tog}`, { method: "PATCH", body: { active: b.dataset.act !== "true" } }); }
     catch (e) { toast(e.message, 5000); return; }
     patientView(pid, "ex");
   }));
+}
+
+// Change a prescription after a few sessions: dose, sessions per week, side, notes. Sessions already done keep theirs.
+function editAssignment(pid, a) {
+  const sided = a.side === "l" || a.side === "r";
+  const dr = drawer(`Edit: ${esc(a.name)}`, `<form id="ef">
+      ${sided ? `<label>Side</label><div class="seg" id="eside"><button type="button" data-s="r" class="${a.side === "r" ? "on" : ""}">Right</button><button type="button" data-s="l" class="${a.side === "l" ? "on" : ""}">Left</button></div><input type="hidden" name="side" value="${a.side}">` : ""}
+      <div class="form-grid"><div><label>Sets</label><input name="sets" type="number" min="1" max="10" value="${a.sets}"></div><div><label>Repetitions per set</label><input name="reps" type="number" min="1" max="50" value="${a.reps}"></div>
+        <div><label>Sessions per week</label><input name="per_week" type="number" min="1" max="14" value="${a.per_week}"></div></div>
+      <label>Notes for the patient</label><textarea name="notes" rows="3" maxlength="1000">${esc(a.notes || "")}</textarea>
+      <p class="xs muted">The patient sees the change from their next session. Sessions already done keep the dose they were done with.</p>
+    </form>`, `<button class="btn secondary" data-close>Cancel</button><button class="btn" id="esave">${icon("check", "sm")}Save changes</button>`);
+  const el = dr.el;
+  el.querySelectorAll("[data-s]").forEach((b) => (b.onclick = () => { el.querySelectorAll("[data-s]").forEach((x) => x.classList.toggle("on", x === b)); el.querySelector('[name="side"]').value = b.dataset.s; }));
+  $("#esave", el).onclick = async () => {
+    const fd = Object.fromEntries(new FormData($("#ef", el)));
+    ["sets", "reps", "per_week"].forEach((k) => (fd[k] = +fd[k]));
+    if (!sided) delete fd.side;
+    try { await api(`/api/assignments/${a.id}`, { method: "PATCH", body: fd }); dr.close(); toast("Prescription updated"); patientView(pid, "ex"); }
+    catch (e) { toast(e.message, 5000); }
+  };
 }
 
 function prescribeDrawer(pid, exs) {

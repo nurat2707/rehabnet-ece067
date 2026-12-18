@@ -522,3 +522,11 @@ tr.click:hover td:first-child { box-shadow: inset 3px 0 0 var(--accent); }
 .progress > span { animation: grow .8s cubic-bezier(.2, .8, .2, 1) both; }
 
 .confetti { position: fixed; inset: 0; width: 100vw; height: 100vh; pointer-events: none; z-index: 9999; }
+
+/* password: hold the eye to see it */
+.pw-wrap { position: relative; display: block; }
+.pw-wrap > input { padding-right: 42px; width: 100%; }
+.pw-eye { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); width: 32px; height: 32px; display: grid; place-items: center;
+  border: 0; border-radius: 8px; background: transparent; color: var(--muted, #667085); cursor: pointer; touch-action: none; user-select: none; -webkit-user-select: none; }
+.pw-eye:hover, .pw-eye:focus-visible { background: rgba(15, 118, 110, .08); color: var(--accent, #0f766e); outline: none; }
+.pw-eye.on { color: var(--accent, #0f766e); }

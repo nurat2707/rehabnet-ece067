@@ -659,6 +659,7 @@ class AssignPatch(BaseModel):
     per_week: int | None = Field(None, ge=1, le=14)
     notes: str | None = Field(None, max_length=1000)
     active: bool | None = None
+    side: str | None = Field(None, pattern="^(l|r)$")
 
 
 @app.patch("/api/assignments/{aid}")
@@ -668,9 +669,18 @@ def edit_assignment(aid: int, body: AssignPatch, d: User = Depends(doctor_only),
         raise HTTPException(404, "Not found")
     if body.active and not a.active and not available(s, a.exercise):
         raise HTTPException(400, "This exercise is not published right now - publish (or restore) it first")
-    for k, v in body.model_dump(exclude_none=True).items():
-        setattr(a, k, v)
+    ch = body.model_dump(exclude_none=True)
+    if "side" in ch and not get_exercise(a.exercise).sided:
+        ch.pop("side")                       # a two-sided exercise has no side
+    before = dict(sets=a.sets, reps=a.reps, per_week=a.per_week, side=a.side, notes=a.notes, active=a.active)
+    for k, v in ch.items():
+        setattr(a, k, v.strip() if isinstance(v, str) else v)
     s.commit()
+    changed = [f"{k}:{before[k]}->{getattr(a, k)}" for k in ch if k != "notes" and before.get(k) != getattr(a, k)]
+    if "notes" in ch and before["notes"] != a.notes:
+        changed.append("notes")
+    if changed:
+        audit(s, d.id, "assignment_edited", f"{s.get(User, a.patient_id).username}:{a.exercise}:{','.join(changed)}"[:300])
     return assignment_json(a)
 
 

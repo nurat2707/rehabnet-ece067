@@ -20,7 +20,7 @@ from dataclasses import dataclass, field
 import numpy as np
 
 from rehabnet.core.angles import ANGLE_NAMES, angle_matrix, to_common
-from rehabnet.core.custom import display_subs, match_features
+from rehabnet.core.custom import _ranges, canonical_signals, display_subs, match_features
 from rehabnet.core.exercises import count_value, get_exercise, resolve, side_cue
 from rehabnet.core.feedback import feedback, session_summary
 from rehabnet.core.geometry import SIGNAL_NAMES, extra_signals
@@ -163,6 +163,14 @@ def part_text(need: set[int]) -> str:
 
 # ---- half repetitions: much smaller than the patient's own recent full repetitions (scripts/m11_half_rep_eval.py)
 HALF_REP_FRACTION = 0.6     # < 60 % of the usual movement is a half repetition (results/m11/half_rep_summary.csv)
+# Range of motion against the demonstration / the reference (Milestone 14: a patient moving a fifth of the doctor's
+# range heard "Good repetition"). Below half: a doctor-created exercise scores it as a mistake (fewer than 1 in 12
+# repetitions of other people doing it fall there, scripts/m14_wrong_exercise_eval.py); a built-in exercise caps the
+# score at 79 and says so, without calling it wrong (10 % of physiotherapist-CORRECT REHAB24-6 repetitions fall there).
+# Below three quarters: a "next time" tip. Never with a personal baseline: the doctor approved the patient's range.
+RANGE_BAD, RANGE_TIP, RANGE_CAP_BUILTIN = 0.5, 0.75, 79.0
+PRAISE = ["Good repetition - keep it up!", "Well done - smooth and controlled.", "That's it - same again.",
+          "Nice work - keep that rhythm.", "Good one - steady and even."]
 HALF_REP_FRACTION_BY = {"leg_abduction": 0.5}   # people vary their leg lift more from one repetition to the next
 
 
@@ -417,6 +425,22 @@ class LiveSession(FrameResampler):
                 tip = None if skip else next((m for m in msgs if m["code"] == "rom"), None)
                 msgs = [dict(tip, severity=0, text=tip["text"] if tip["text"].startswith("Good form") else
                              "Good form. Next time: " + tip["text"][0].lower() + tip["text"][1:])] if tip else                     [dict(code="good", severity=0, text="Good repetition - keep it up!")]
+        flagged = self.quality is not None and q["flagged"]
+        rng = self._range(seg, out["factors"])
+        if rng is not None and not flagged:
+            got, want, ratio, bigger = rng
+            hint = f"{bigger} (moved {got:.0f}\u00b0, aim for about {want:.0f}\u00b0)."
+            if ratio < RANGE_BAD and get_exercise(self.exercise).custom:
+                score = min(score, 59.0 * ratio / RANGE_BAD)
+                msgs = [dict(code="range", severity=2, text=hint)]
+            elif ratio < RANGE_BAD:
+                score = min(score, RANGE_CAP_BUILTIN)
+                msgs = [dict(code="range", severity=1, text=hint)]
+            elif ratio < RANGE_TIP and all(m["code"] == "good" for m in msgs):
+                score = min(score, 85.0)
+                msgs = [dict(code="range", severity=0, text="Good form. Next time: " + hint[0].lower() + hint[1:])]
+        if all(m["code"] == "good" for m in msgs):
+            msgs = [dict(code="good", severity=0, text=self._praise(seg, rng))]
         small = self._smaller_than_usual(a, b)
         if small is not None:
             rom, usual = small
@@ -438,6 +462,58 @@ class LiveSession(FrameResampler):
         self.results.append(res)
         self._matches.append(self._is_other_exercise(seg))
         return dict(type="rep_scored", **res)
+
+    # -------------------------------------------------------------- range of motion and praise (Milestone 14)
+    def _range(self, seg, f):
+        """(moved, wanted, ratio, what to say) of the main movement against the doctor's demonstration (doctor-created)
+        or the reference (built-in); None with a personal baseline or when it cannot be measured."""
+        if self.personal_quality is not None or self.personal_model is not None:
+            return None
+        ex = get_exercise(self.exercise)
+        if ex.custom:
+            q = getattr(self.quality, "checks", self.quality)
+            ref = getattr(q, "ref_rng", None) or {}
+            main = [m for m in getattr(q, "main", []) if ref.get(m)]
+            if not main:
+                return None
+            r = _ranges(canonical_signals(seg, self.side, q.sided))
+            got = [r[m] for m in main if np.isfinite(r.get(m, np.nan))]
+            if not got:
+                return None
+            got, want = float(np.mean(got)), float(np.mean([ref[m] for m in main]))
+            bigger = q._bigger()
+        else:
+            main = [resolve(a, self.side or "r") for a in ex.count_angle]
+            rom, ref = f.get("_rom", {}), f.get("_ref_rom", {})
+            main = [m for m in main if m in rom and ref.get(m)]
+            if not main:
+                return None
+            got, want = float(np.mean([rom[m] for m in main])), float(np.mean([ref[m] for m in main]))
+            bigger = BIGGER.get(self.exercise, "Make the movement bigger")
+        if want < 10:
+            return None
+        return got, want, got / want, bigger
+
+    def _praise(self, seg, rng) -> str:
+        """Feedback for a good repetition that says something about it, and not the same words twice in a row."""
+        opts = []
+        n = self.counter.count - self.not_counted
+        left = self.target_reps - n
+        if 0 < left <= 3:
+            opts.append(f"Good - {left} more to go!" if left > 1 else "Good - just one more!")
+        elif self.target_reps >= 8 and n == self.target_reps // 2:
+            opts.append("Halfway there - keep going!")
+        if rng is not None and rng[2] >= 0.9:
+            opts.append(f"Full range - {rng[0]:.0f}\u00b0. Well done!")
+        ref_dur = getattr(self.model, "ref_dur", None)
+        dur = len(seg) / RATE
+        if ref_dur and abs(np.log(max(dur, 0.1) / ref_dur)) < 0.2:
+            opts.append(f"Good steady pace - {dur:.1f} s.")
+        opts += PRAISE[(n + len(self.results)) % len(PRAISE):] + PRAISE[:(n + len(self.results)) % len(PRAISE)]
+        last = getattr(self, "_last_praise", None)
+        pick = next((o for o in opts if o != last), opts[0])
+        self._last_praise = pick
+        return pick
 
     # -------------------------------------------------------------- a doctor-created exercise: is it the same one?
     def _is_other_exercise(self, seg) -> bool:

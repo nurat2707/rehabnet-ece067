@@ -712,14 +712,19 @@ def install(app):
         inc = _included(prim, an["reps"])
         if not inc:
             raise HTTPException(404, "No repetition")
-        durs = [an["reps"][i]["duration"] for i in inc]
-        r = an["reps"][inc[int(np.argmin(np.abs(np.array(durs) - np.median(durs))))]]
+        # the doctor's whole set, from the first to the last repetition used as a reference, in real time (like a
+        # video of the demonstration) - it used to loop one typical repetition
         frames = unpack_frames(prim.data_enc)
         t0 = next(t for t, w in frames if w is not None)
-        a, b = t0 + (r["start"] - 5) * 100.0, t0 + (r["end"] + 5) * 100.0
-        out = [np.round(np.asarray(w)[:, :2], 3).tolist() for t, w in frames if w is not None and a <= t <= b]
-        step = max(1, len(out) // 60)
-        return dict(frames=out[::step], fps=max(1.0, len(out[::step]) / max((b - a) / 1000.0, 0.1)), sided=cx.sided, side=cx.side)
+        reps = [an["reps"][i] for i in inc]
+        a = min(r.get("t_start", t0 + r["start"] * 100.0) for r in reps) - 600.0
+        b = max(r.get("t_end", t0 + r["end"] * 100.0) for r in reps) + 600.0
+        fps, out, nxt = 12.0, [], -1e18
+        for t, w in frames:
+            if w is not None and a <= t <= b and t >= nxt:
+                out.append(np.round(np.asarray(w)[:, :2], 3).tolist())
+                nxt = t + 1000.0 / fps
+        return dict(frames=out, fps=fps, reps=len(reps), sided=cx.sided, side=cx.side)
 
     @router.get("/api/custom_exercises/{cid}/learning")
     def learning(cid: int, d: User = Depends(doctor_only), s=Depends(db)):

@@ -236,3 +236,38 @@ export function barChart(items, { height = 160, max = 100, color = "#0F766E" } =
       ${it.value != null ? `<text x="${x + bw / 2}" y="${H - B - h - 4}" text-anchor="middle" font-size="11" fill="#475467">${Math.round(it.value)}</text>` : ""}`;
   }).join("")}</svg>`;
 }
+
+// Every password field gets an eye: hold it (mouse, touch, or Space / Enter) to see what you typed; let go and it
+// is hidden again. Added to fields as pages render them.
+function addPasswordEyes(root) {
+  const scope = root && root.querySelectorAll ? root : document;
+  const list = [...scope.querySelectorAll('input[type="password"]:not([data-eye])')];
+  if (root && root.matches && root.matches('input[type="password"]:not([data-eye])')) list.push(root);
+  for (const inp of list) {
+    inp.dataset.eye = "1";
+    const wrap = document.createElement("span");
+    wrap.className = "pw-wrap";
+    inp.parentNode.insertBefore(wrap, inp);
+    wrap.appendChild(inp);
+    const b = document.createElement("button");
+    b.type = "button"; b.className = "pw-eye"; b.tabIndex = 0;
+    b.setAttribute("aria-label", "Hold to show the password"); b.title = "Hold to show the password";
+    b.innerHTML = icon("eye", "sm");
+    const show = (e) => { if (e) e.preventDefault(); inp.type = "text"; b.classList.add("on"); };
+    const hide = () => { inp.type = "password"; b.classList.remove("on"); };
+    b.addEventListener("pointerdown", (e) => { b.setPointerCapture?.(e.pointerId); show(e); });
+    ["pointerup", "pointercancel", "lostpointercapture", "blur"].forEach((ev) => b.addEventListener(ev, hide));
+    b.addEventListener("keydown", (e) => { if (e.key === " " || e.key === "Enter") show(e); });
+    b.addEventListener("keyup", (e) => { if (e.key === " " || e.key === "Enter") hide(); });
+    inp.form?.addEventListener("submit", hide, true);
+    wrap.appendChild(b);
+  }
+}
+if (typeof document !== "undefined") {
+  const start = () => {
+    addPasswordEyes(document);
+    new MutationObserver((ms) => ms.forEach((m) => m.addedNodes.forEach((n) => n.nodeType === 1 && addPasswordEyes(n))))
+      .observe(document.body, { childList: true, subtree: true });
+  };
+  if (document.body) start(); else document.addEventListener("DOMContentLoaded", start);
+}

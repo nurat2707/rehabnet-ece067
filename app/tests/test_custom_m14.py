@@ -136,3 +136,56 @@ def test_trunk_rotation_is_counted_on_the_twist(doc):
     assert r.status_code == 200, r.text
     an = r.json()["analysis"]
     assert "trunk_rot" in an["main"] and an["n_found"] == 7
+
+
+@needs_data
+def test_small_range_is_not_a_good_repetition(doc):
+    """A patient moving a fraction of the doctor's range heard "Good repetition" with 90+: now it is a mistake for a
+    doctor-created exercise (below half the demonstrated range), with the numbers."""
+    from app.server.engine import LiveSession, custom_models, forget_custom
+    cx = _new(doc, "Range test squat")
+    client.post(f"/api/custom_exercises/{cx['id']}/recordings", headers=doc,
+                json=dict(kind="correct", n_reps=8, view="front", frames=frames("PM_022", 1, 8)))
+    assert client.post(f"/api/custom_exercises/{cx['id']}/build", headers=doc).status_code == 200
+    forget_custom(cx["key"])
+    live = LiveSession(cx["key"], None, 20)
+    for t, w in frames("PM_022", 1, 8):
+        live.add_frame(t, w)
+    res = live.finish()
+    seg = np.asarray(res["segments"][0], float)
+    got, want, ratio, _ = live._range(seg, {})
+    assert ratio > 0.75                                   # the doctor's own repetitions: full range
+    q = custom_models(cx["key"])["quality"]
+    small = seg.copy()
+    from rehabnet.core.geometry import SIGNAL_NAMES
+    for m in q.main:                                      # the same repetition, moving a third as far
+        j = SIGNAL_NAMES.index(m)
+        small[:, j] = small[0, j] + (small[:, j] - small[0, j]) / 3
+    got2, want2, ratio2, text = live._range(small, {})
+    assert ratio2 < 0.5 and abs(want2 - want) < 1e-6 and "knee" in text.lower()
+
+
+@needs_data
+def test_feedback_varies(doc):
+    from app.server.engine import LiveSession
+    live = LiveSession("squat", None, 12)
+    for t, w in frames("PM_008", 1, 12):
+        live.add_frame(t, w)
+    texts = [m["text"] for r in live.finish()["reps"] for m in r["feedback"]]
+    assert len(set(texts)) >= 4, texts
+    assert all(a != b for a, b in zip(texts, texts[1:]) if a.startswith(("Good", "Well", "That", "Nice", "Full")))
+
+
+def test_edit_a_prescription(doc):
+    r = client.post("/api/patients", json=dict(full_name="Edit Patient", username="editpat"), headers=doc).json()
+    pid = r["patient"]["id"]
+    a = client.post(f"/api/patients/{pid}/assignments", json=dict(exercise="arm_abduction", side="r", sets=2, reps=10), headers=doc).json()
+    e = client.patch(f"/api/assignments/{a['id']}", json=dict(sets=3, reps=12, per_week=4, side="l", notes="Slower now"), headers=doc)
+    assert e.status_code == 200, e.text
+    j = e.json()
+    assert (j["sets"], j["reps"], j["per_week"], j["side"], j["notes"]) == (3, 12, 4, "l", "Slower now")
+    sq = client.post(f"/api/patients/{pid}/assignments", json=dict(exercise="squat", sets=2, reps=10), headers=doc).json()
+    assert client.patch(f"/api/assignments/{sq['id']}", json=dict(side="l"), headers=doc).json()["side"] is None   # two-sided
+    assert client.patch(f"/api/assignments/{a['id']}", json=dict(side="x"), headers=doc).status_code == 422
+    pw = make_doctor("doc_m14_other")
+    assert client.patch(f"/api/assignments/{a['id']}", json=dict(sets=1), headers=login("doc_m14_other", pw)).status_code == 404
