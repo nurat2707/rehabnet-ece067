@@ -371,11 +371,18 @@ def _load_learned(key):
     return pickle.load(open(p, "rb")) if os.path.exists(p) else None
 
 
+def _usable_labels(s, cx) -> list[RepLabel]:
+    """Judged repetitions of this exercise - not of deleted sessions, nor of patients who withdrew their consent or
+    closed their account."""
+    return (s.query(RepLabel).join(ExSession, RepLabel.session_id == ExSession.id).join(User, User.id == ExSession.patient_id)
+            .filter(ExSession.exercise == cx.key, User.consent_withdrawn.is_(None), User.closed_at.is_(None)).all())
+
+
 def labelled_reps(s, cx):
     """(signals, side, label, patient, v1 score) of every labelled repetition of sessions of this exercise."""
     from .engine import reference
     out = []
-    labels = s.query(RepLabel).join(ExSession, RepLabel.session_id == ExSession.id).filter(ExSession.exercise == cx.key).all()
+    labels = _usable_labels(s, cx)
     by_session = {}
     for lb in labels:
         by_session.setdefault(lb.session_id, {})[lb.rep_n] = lb.label
@@ -393,7 +400,7 @@ def labelled_reps(s, cx):
 
 
 def learning_status(s, cx) -> dict:
-    labels = s.query(RepLabel).join(ExSession, RepLabel.session_id == ExSession.id).filter(ExSession.exercise == cx.key).all()
+    labels = _usable_labels(s, cx)
     pats = {s.get(ExSession, lb.session_id).patient_id for lb in labels}
     n_bad = sum(lb.label == 0 for lb in labels)
     ready = len(labels) >= LEARN_MIN["reps"] and n_bad >= LEARN_MIN["incorrect"] and len(pats) >= LEARN_MIN["patients"]
@@ -684,7 +691,7 @@ def install(app):
         s.query(Baseline).filter(Baseline.exercise == cx.key).delete()
         s.query(CustomRecording).filter(CustomRecording.exercise_id == cx.id).delete()
         _unbuild(cx)
-        n_ses = s.query(ExSession).filter(ExSession.exercise == cx.key).count()
+        n_ses = s.query(ExSession).filter(ExSession.exercise == cx.key).execution_options(include_deleted=True).count()
         if n_ses:
             cx.status, cx.shared, cx.paused, cx.updated = "deleted", False, None, now()
         else:
@@ -746,11 +753,14 @@ def install(app):
         owner = s.get(User, x.patient_id) if x else None
         if not x or not (owner.doctor_id == d.id or owner.id == d.id):
             raise HTTPException(404, "Not found")
+        from .main import audit, patient_of
+        if owner.id != d.id:
+            patient_of(s, d, owner.id)
         for n, lab in body.labels.items():
             s.query(RepLabel).filter(RepLabel.session_id == sid, RepLabel.rep_n == int(n)).delete()
             if lab in (0, 1):
                 s.add(RepLabel(session_id=sid, rep_n=int(n), label=int(lab), doctor_id=d.id))
-        s.commit()
+        audit(s, d.id, "session_labelled", f"{sid}:{len(body.labels)}", patient_id=owner.id if owner.id != d.id else None)
         return dict(ok=True, labels=session_labels(s, sid))
 
     app.include_router(router)

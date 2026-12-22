@@ -182,6 +182,14 @@ def decrypt_json(blob: bytes):
     return json.loads(_FERNET.decrypt(blob).decode()) if blob else None
 
 
+def encrypt_text(t: str) -> str:
+    return _FERNET.encrypt(t.encode()).decode()
+
+
+def decrypt_text(t: str) -> str:
+    return _FERNET.decrypt(t.encode()).decode()
+
+
 def encrypt_bytes(b: bytes) -> bytes:
     return _FERNET.encrypt(b)
 

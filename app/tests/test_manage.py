@@ -75,7 +75,8 @@ def test_patient_deletes_own_recent_session_only():
     assert client.delete(f"/api/sessions/{old}", headers=doc).status_code == 200
     assert not exists(old)
     s = SessionLocal()
-    assert s.query(RepLabel).filter(RepLabel.session_id == recent).count() == 0
+    kept = s.query(ExSession).filter(ExSession.id == recent).execution_options(include_deleted=True).one()
+    assert kept.deleted_at is not None                      # hidden now, erased a year later (test_privacy.py)
     assert s.query(AuditLog).filter(AuditLog.action == "session_deleted").count() >= 2
     s.close()
 

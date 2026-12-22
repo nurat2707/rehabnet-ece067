@@ -6,7 +6,7 @@ This guide covers running RehabNet as a real, hosted service. The local demo (`r
 
 | Variable | Default | Meaning |
 |---|---|---|
-| `REHABNET_ENV` | `production` | `production` turns on: compulsory two-factor for doctors, HTTPS redirect + HSTS, no `/docs`, keys must come from the environment. `development`: the local demo only. |
+| `REHABNET_ENV` | `production` | `production` turns on: compulsory two-factor for doctors and administrators, HTTPS redirect + HSTS, no `/docs`, keys must come from the environment. `development`: the local demo only. |
 | `REHABNET_JWT_SECRET` | none (required in production) | Signs login tokens. At least 32 random characters. |
 | `REHABNET_DATA_KEY` | none (required in production) | Encrypts health data (Fernet key). A comma-separated list means key rotation: the first key encrypts, all keys decrypt. |
 | `REHABNET_BACKUP_KEY` | none | Encrypts backups. Keep it separate from the data key. |
@@ -16,7 +16,8 @@ This guide covers running RehabNet as a real, hosted service. The local demo (`r
 | `REHABNET_SESSION_HOURS` / `REHABNET_SESSION_IDLE_MINUTES` | 12 / 120 | Absolute lifetime of a sign-in, and idle sign-out. |
 | `REHABNET_TEMP_PASSWORD_HOURS` | 72 | Lifetime of a temporary password. |
 | `REHABNET_MAX_BODY_BYTES` / `REHABNET_MAX_UPLOAD_BYTES` | 1 MB / 12 MB | Request size limits (the larger one applies only to exercise recordings). |
-| `REHABNET_REQUIRE_DOCTOR_MFA` | on in production | Two-factor compulsory for doctors. |
+| `REHABNET_REQUIRE_DOCTOR_MFA` | on in production | Two-factor compulsory for doctors and administrators. |
+| `REHABNET_PRIVACY_CONTACT` / `REHABNET_RETENTION_DAYS` | none / 365 | Contact person in the privacy notice; days before deleted data is erased. See [DATA_PROTECTION.md](DATA_PROTECTION.md). |
 
 **Generating the keys** (once, into your secrets manager):
 
@@ -58,7 +59,8 @@ python -P tools/backup.py --new-key                                             
   * There is no public sign-up.
   * Hand over the temporary password in person or by phone, after checking identity.
   * At the first sign-in the doctor must choose a password (at least 12 characters, not a common one) and set up two-factor before seeing patient data.
-* **Patients:** created by their doctor, with a temporary password that expires after 72 hours. They must change it at the first sign-in.
+* **Administrators:** `python -P tools/create_admin.py --username admin --name "Meera Nair"`. They answer patients' data requests and send breach notices; they cannot open health records.
+* **Patients:** created by their doctor, with a temporary password that expires after 72 hours. They must change it at the first sign-in, and agree to the privacy notice.
 * **Lost phone (two-factor):** the doctor uses "Reset password". It signs the patient out everywhere, clears two-factor and issues a new temporary password.
 * **Never** run `app/seed.py` on a hosted server. It refuses to run outside development mode.
 
@@ -117,7 +119,8 @@ The limits live in the server's memory, per process. With several server process
 - [ ] Cloudflare or equivalent in front (DDoS, WAF, rate rules).
 - [ ] `security.log` shipped to monitoring, with alerts on the events above.
 - [ ] Dependabot alerts on; `pip-audit -r requirements-server.txt` before each release.
-- [ ] First doctor created with `tools/create_doctor.py`; demo data never seeded.
+- [ ] First doctor created with `tools/create_doctor.py`, an administrator with `tools/create_admin.py`; demo data never seeded.
+- [ ] `REHABNET_PRIVACY_CONTACT` set; Hindi and Tamil notices checked by a fluent speaker.
 - [ ] A written incident plan: who rotates keys, who tells affected users, how to restore.
 
 ## 8. If something goes wrong
@@ -125,5 +128,5 @@ The limits live in the server's memory, per process. With several server process
 | Situation | Do this |
 |---|---|
 | A device is lost or a password leaked | The user changes their password: other devices are signed out. A doctor can reset a patient. |
-| A server or keys may be compromised | Rotate the JWT secret (everyone is signed out) and the data key (section 2); review the audit log; inform the affected users as your data-protection rules require. |
+| A server or keys may be compromised | Rotate the JWT secret (everyone is signed out) and the data key (section 2); review the audit log; tell the affected people with a breach notice (administrator, "Breach notices") and report to CERT-In within 6 hours and to the Data Protection Board. |
 | Data is lost or corrupted | Restore the latest good backup (section 3). |

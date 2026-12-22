@@ -1,8 +1,9 @@
 // RehabNet single-page app: shell, routing, sign-in, doctor portal, patient portal (design: docs/ui_redesign_plan.md).
-import { $, api, askConfirm, avatar, bar, barChart, delta, drawer, empty, esc, fmtDate, icon, kpi, lineChart, logout, modal, pageHead, ring,
+import { $, api, askConfirm, avatar, bar, barChart, delta, device, drawer, empty, esc, eventText, fmtDate, icon, kpi, lineChart, logout, modal, pageHead, ring,
   scoreBand, scoreColor, scorePill, sideText, sparkline, state, toast, FACTOR } from "./ui.js";
 import "./fx.js";
 import { liveView } from "./live.js";
+import { accessLogView, adminHome, breachesView, checkNotices, closedRecordView, consentView, myDataView, noticeView, setup } from "./privacy.js";
 import { deleteExercise, figure, localVideos, recordView } from "./record.js";
 
 const app = $("#app");
@@ -26,18 +27,28 @@ const routes = [
   [/^#\/custom\/(\d+)$/, (m) => customView(+m[1])],
   [/^#\/custom\/(\d+)\/record\/(correct|mistake)$/, (m) => customRecordView(+m[1], m[2])],
   [/^#\/progress$/, () => myProgressView()],
+  [/^#\/consent$/, consentView],
+  [/^#\/notice$/, noticeView],
+  [/^#\/my-data$/, myDataView],
+  [/^#\/admin\/breaches$/, breachesView],
+  [/^#\/admin\/log$/, accessLogView],
   [/^#\/?$/, homeView],
 ];
+
+// where a requirement the server reports is dealt with ("#/" when there is none)
+const requirementPage = (r) => (!r ? "#/" : r === "consent_required" ? "#/consent" : "#/settings");
 
 async function router() {
   const h = location.hash || "#/";
   if (!state.user) {
     try { state.user = await api("/api/me"); } catch { state.user = null; }       // the session cookie decides
   }
-  if (!state.user && h !== "#/login") { location.hash = "#/login"; return; }
+  if (!state.user && h !== "#/login" && h !== "#/notice") { location.hash = "#/login"; return; }
   if (state.user && h === "#/login") { location.hash = "#/"; return; }
-  if (state.user?.requirement && h !== "#/settings") { location.hash = "#/settings"; return; }   // the server enforces it too
+  const req = state.user?.requirement;                                                             // the server enforces it too
+  if (req && !(req === "consent_required" ? ["#/consent", "#/notice", "#/my-data", "#/settings"] : ["#/settings"]).includes(h)) { location.hash = requirementPage(req); return; }
   renderShell();
+  checkNotices();
   document.body.classList.remove("nav-open");
   for (const [re, fn] of routes) {
     const m = h.match(re);
@@ -61,20 +72,26 @@ function renderShell() {
   if (!u) { sb.innerHTML = ""; return; }
   const h = location.hash || "#/";
   const active = (href, also = []) => (h === href || also.some((p) => h.startsWith(p)) ? "active" : "");
-  const link = (href, ic, text, also = []) => `<a class="sb-link ${active(href, also)}" href="${href}">${icon(ic)}<span>${text}</span></a>`;
-  const nav = u.role === "doctor"
+  const link = (href, ic, text, also = [], extra = "") => `<a class="sb-link ${active(href, also)}" href="${href}">${icon(ic)}<span>${text}</span>${extra}</a>`;
+  const count = (k) => `<span class="count hot ${state.notices?.[k] ? "" : "hide"}" data-count="${k}">${state.notices?.[k] || ""}</span>`;
+  const nav = u.role === "admin"
+    ? `<div class="sb-section">Administration</div><nav class="sb-nav">${link("#/", "file-text", "Requests", [], count("open_requests"))}${link("#/admin/breaches", "alert", "Breach notices")}${link("#/admin/log", "eye", "Access log")}</nav>`
+    : u.role === "doctor"
     ? `<div class="sb-section">Clinic</div><nav class="sb-nav">${link("#/", "home", "Overview")}${link("#/patients", "users", "Patients", ["#/patient/", "#/session/"])}${link("#/library", "library", "Exercise library", ["#/custom", "#/try"])}</nav>`
+    : u.requirement === "consent_required" ? ""
     : `<div class="sb-section">My rehabilitation</div><nav class="sb-nav">${link("#/", "home", "Today", ["#/do/"])}${link("#/progress", "chart", "My progress", ["#/session/"])}</nav>`;
-  sb.innerHTML = `<a class="sb-brand" href="#/"><span class="logo">${brandMark()}</span><span>RehabNet<small>${u.role === "doctor" ? "Clinician portal" : "Patient app"}</small></span></a>
+  sb.innerHTML = `<a class="sb-brand" href="#/"><span class="logo">${brandMark()}</span><span>RehabNet<small>${{ doctor: "Clinician portal", admin: "Administration" }[u.role] || "Patient app"}</small></span></a>
     ${nav}
-    <div class="sb-section">Account</div><nav class="sb-nav">${link("#/settings", "settings", "Settings")}</nav>
+    <div class="sb-section">Account</div><nav class="sb-nav">${u.role === "patient" ? link("#/my-data", "shield", "My data", ["#/notice"], count("replies")) : ""}${link("#/settings", "settings", "Settings")}</nav>
     <div class="sb-foot">
-      <div class="sb-user">${avatar(u.full_name, "sm")}<div class="who"><b>${esc(u.full_name)}</b><span>${u.role === "doctor" ? "Doctor" : "Patient"}</span></div>
+      <div class="sb-user">${avatar(u.full_name, "sm")}<div class="who"><b>${esc(u.full_name)}</b><span>${ROLE[u.role]}</span></div>
         <button id="logoutBtn" title="Sign out" aria-label="Sign out">${icon("logout")}</button></div>
       <div class="sb-secure">${icon("lock", "sm")}<span>${u.mfa_enabled ? "Two-factor sign-in on" : "Data encrypted at rest"}</span></div>
     </div>`;
   $("#logoutBtn").onclick = confirmSignOut;
 }
+setup(renderShell);
+const ROLE = { doctor: "Doctor", patient: "Patient", admin: "Administrator" };
 const brandMark = () => '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path pathLength="1" d="M3 15l5-7 4 5 3-4 6 8"/></svg>';
 // sidebar on narrow screens: the menu button opens it; a tap outside it, Escape or choosing a page closes it
 const setNav = (open) => {
@@ -129,7 +146,7 @@ async function loginView() {
           <div id="err" class="error hide mt-s"></div>
           <button class="btn big block" style="margin-top:20px">Sign in</button>
         </form>
-        <p class="xs subtle mt-l">${icon("lock", "sm")} Your session is encrypted. Forgot your password? Ask your doctor to reset it.</p>
+        <p class="xs subtle mt-l">${icon("lock", "sm")} Your session is encrypted. Forgot your password? Ask your doctor to reset it. <a href="#/notice">Privacy notice</a></p>
       </div>
     </section>
   </div>`;
@@ -143,14 +160,16 @@ async function loginView() {
       else r = await api("/api/auth/login", { method: "POST", body: { username: $("#u").value, password: $("#p").value } });
       if (r.mfa_required) { mfaToken = r.mfa_token; $("#mfa").classList.remove("hide"); $("#c").focus(); return; }
       state.user = r.user;
-      if (r.user.requirement) { toast(r.user.requirement === "mfa_setup_required" ? "Doctors must turn on two-factor sign-in first" : "Please choose your own password"); location.hash = "#/settings"; }
-      else location.hash = "#/";
+      if (r.user.requirement === "mfa_setup_required") toast("Turn on two-factor sign-in first");
+      if (r.user.requirement === "password_change_required") toast("Please choose your own password");
+      location.hash = r.user.requirement ? requirementPage(r.user.requirement) : "#/";
     } catch (ex) { err.innerHTML = `${icon("alert", "sm")}<span>${esc(ex.message)}</span>`; err.classList.remove("hide"); }
   };
 }
 
 // ------------------------------------------------------------------ home
 async function homeView() {
+  if (state.user.role === "admin") return adminHome();
   if (state.user.role === "doctor") return doctorHome();
   return patientHome();
 }
@@ -196,14 +215,14 @@ async function patientsView() {
     <div id="tbl"></div>
   </section>`;
   const draw = () => {
-    const rows = ps.filter((p) => (filter === "all" || (filter === "attention" ? attention(p) : !p.assignments))
+    const rows = ps.filter((p) => (filter === "all" || (filter === "attention" ? attention(p) : !p.assignments && p.consent !== "withdrawn"))
       && (!q || `${p.full_name} ${p.username} ${p.condition || ""}`.toLowerCase().includes(q)));
     $("#tbl").innerHTML = rows.length ? `<div class="table-wrap"><table><thead><tr><th>Patient</th><th>Condition</th><th>Program</th><th>This week</th><th>Score trend</th><th>Last score</th><th>Last session</th></tr></thead><tbody>
-      ${rows.map((p) => `<tr class="click" data-id="${p.id}"><td><div class="cell-user">${avatar(p.full_name)}<div><b>${esc(p.full_name)}</b><span class="sub">${esc(p.username)}</span></div></div></td>
+      ${rows.map((p) => `<tr class="click" data-id="${p.id}"><td><div class="cell-user">${avatar(p.full_name)}<div><b>${esc(p.full_name)}</b><span class="sub">${esc(p.username)}</span></div></div></td>${p.consent === "withdrawn" ? '<td colspan="6"><span class="badge bad">Consent withdrawn</span> <span class="small muted">record closed</span></td></tr>' : `
         <td>${p.condition ? esc(p.condition) : '<span class="subtle">–</span>'}</td>
         <td>${p.assignments ? `${p.assignments} exercise${p.assignments > 1 ? "s" : ""}` : '<span class="badge">none</span>'}</td>
         <td>${bar(p.adherence_week)}</td><td>${sparkline(p.recent_scores)}</td><td>${scorePill(p.last_score)}</td>
-        <td class="muted">${p.last_session ? fmtDate(p.last_session) : "never"}</td></tr>`).join("")}</tbody></table></div>`
+        <td class="muted">${p.last_session ? fmtDate(p.last_session) : "never"}</td></tr>`}`).join("")}</tbody></table></div>`
       : empty(ps.length ? "No patients match" : "No patients yet", ps.length ? "Try another search or filter." : "Add your first patient to prescribe exercises.", { ic: "users", action: ps.length ? "" : '<button class="btn" id="add2">New patient</button>' });
     app.querySelectorAll("tr[data-id]").forEach((tr) => (tr.onclick = () => (location.hash = "#/patient/" + tr.dataset.id)));
     if ($("#add2")) $("#add2").onclick = newPatientDialog;
@@ -217,9 +236,9 @@ async function patientsView() {
 function newPatientDialog() {
   const m = modal(`<h2>New patient</h2><p class="muted small">The patient signs in with a temporary password and chooses their own the first time.</p><form id="np">
     <div class="form-grid"><div><label>Full name</label><input name="full_name" required></div>
-    <div><label>Username</label><input name="username" required pattern="[a-zA-Z0-9_.-]{3,}" placeholder="e.g. a.raman"></div></div>
+    <div><label>Username</label><input name="username" required pattern="[a-zA-Z0-9_.\\-]{3,}" title="at least 3 letters, digits, dots, - or _" placeholder="e.g. a.raman"></div></div>
     <div class="form-grid"><div><label>Condition <span class="subtle">(optional)</span></label><input name="condition" placeholder="e.g. knee replacement"></div>
-    <div><label>Year of birth <span class="subtle">(optional)</span></label><input name="birth_year" type="number" min="1900" max="2026"></div></div>
+    <div><label>Year of birth <span class="subtle">(optional)</span></label><input name="birth_year" inputmode="numeric" maxlength="4" pattern="[0-9]{4}" title="four digits, e.g. 1965"><div class="help">Adults only (18 or older)</div></div></div>
     <div class="error hide mt" id="e"></div>
     <div class="row" style="margin-top:20px;justify-content:flex-end"><button type="button" class="btn secondary" data-close>Cancel</button><button class="btn">Create patient</button></div></form>`);
   m.el.querySelector("#np").onsubmit = async (ev) => {
@@ -229,7 +248,7 @@ function newPatientDialog() {
     try {
       const r = await api("/api/patients", { method: "POST", body: fd });
       m.el.innerHTML = `<div class="row" style="gap:.8rem">${avatar(r.patient.full_name, "lg")}<div><h2 style="margin:0">Patient created</h2><div class="muted">${esc(r.patient.full_name)}</div></div></div>
-        <p class="mt">Give these sign-in details to the patient. They will choose their own password the first time.</p>
+        <p class="mt">Give these sign-in details to the patient. They will choose their own password and read the privacy notice the first time.</p>
         <div class="kv mt"><span>Username</span><span class="code">${esc(r.patient.username)}</span><span>Temporary password</span><span class="code">${esc(r.temporary_password)}</span></div>
         <div class="row" style="margin-top:20px;justify-content:flex-end"><a class="btn" href="#/patient/${r.patient.id}" data-close>Open patient</a></div>`;
       m.el.querySelector("[data-close]").addEventListener("click", m.close);
@@ -239,7 +258,9 @@ function newPatientDialog() {
 
 // ------------------------------------------------------------------ doctor: one patient
 async function patientView(pid, tab = "ov") {
-  const [d, prog, exs] = await Promise.all([api(`/api/patients/${pid}`), api(`/api/patients/${pid}/progress`), api("/api/exercises")]);
+  let d, prog, exs;
+  try { [d, prog, exs] = await Promise.all([api(`/api/patients/${pid}`), api(`/api/patients/${pid}/progress`), api("/api/exercises")]); }
+  catch (e) { if (e.code === "consent_withdrawn") return closedRecordView(pid, e.detail); throw e; }
   state.exercises = exs;
   const p = d.patient;
   const active = d.assignments.filter((a) => a.active);
@@ -248,6 +269,7 @@ async function patientView(pid, tab = "ov") {
   ${pageHead({ crumbs: [["Patients", "#/patients"], [p.full_name]],
     title: `<span class="row" style="gap:.9rem">${avatar(p.full_name, "lg")}<span>${esc(p.full_name)}<span class="sub" style="display:block;font-size:14px;font-weight:400;color:var(--muted);margin-top:2px">${meta}</span></span></span>`,
     actions: `<button class="btn secondary" id="pdf">${icon("download")}Report</button><button class="btn secondary" id="reset">${icon("key")}Reset password</button><button class="btn" id="prescribe">${icon("plus")}Prescribe exercise</button>` })}
+  ${p.consent === "needed" ? `<div class="alert info" style="margin-bottom:16px">${icon("info")}<div>${esc(p.full_name)} has not agreed to the current privacy notice yet. They are asked at their next sign-in, before they can start a session.</div></div>` : ""}
   <div class="tabs" role="tablist">
     <button data-t="ov">${icon("chart", "sm")}Overview</button><button data-t="ex">${icon("layers", "sm")}Program <span class="count">${active.length}</span></button>
     <button data-t="se">${icon("activity", "sm")}Sessions <span class="count">${d.sessions.length}</span></button><button data-t="bl">${icon("target", "sm")}Baselines <span class="count${(d.baselines || []).some((b) => b.update) ? " hot" : ""}">${(d.baselines || []).length}</span></button></div>
@@ -435,7 +457,7 @@ const canDelete = (x) => state.user.role === "doctor" || Date.now() - Date.parse
 
 async function deleteSession(x, after) {
   const doc = state.user.role === "doctor";
-  const ok = await askConfirm({ title: "Delete this session?", text: `${x.reps} repetition${x.reps === 1 ? "" : "s"} of ${x.name} from ${fmtDate(x.started)} will be removed from ${doc ? "the patient's" : "your"} history and progress. This cannot be undone.`, yes: "Delete session" });
+  const ok = await askConfirm({ title: "Delete this session?", text: `${x.reps} repetition${x.reps === 1 ? "" : "s"} of ${x.name} from ${fmtDate(x.started)} will be removed from ${doc ? "the patient's" : "your"} history and progress at once, and erased for good after a year. This cannot be undone.`, yes: "Delete session" });
   if (!ok) return false;
   try { await api(`/api/sessions/${x.id}`, { method: "DELETE" }); toast("Session deleted"); after(); return true; }
   catch (e) { toast(e.message, 6000); return false; }
@@ -921,22 +943,15 @@ async function myProgressView() {
 }
 
 // ------------------------------------------------------------------ account
-const EVENT_TEXT = { login: "Signed in", login_mfa: "Signed in (two-factor)", login_failed: "Failed sign-in", login_failed_burst: "Many failed sign-ins",
-  mfa_failed: "Wrong two-factor code", mfa_locked: "Two-factor locked after wrong codes", mfa_enabled: "Two-factor turned on", mfa_disabled: "Two-factor turned off",
-  password_changed: "Password changed", sessions_revoked: "Other devices signed out", logout: "Signed out", reauth_failed: "Wrong password confirmation",
-  temp_password_expired: "Expired temporary password used" };
-const device = (ua) => { ua = ua || ""; const b = /Edg\//.test(ua) ? "Edge" : /Chrome\//.test(ua) ? "Chrome" : /Firefox\//.test(ua) ? "Firefox" : /Safari\//.test(ua) ? "Safari" : ua ? "Other client" : "Unknown";
-  const o = /Windows/.test(ua) ? "Windows" : /Android/.test(ua) ? "Android" : /iPhone|iPad/.test(ua) ? "iOS" : /Mac OS/.test(ua) ? "macOS" : /Linux/.test(ua) ? "Linux" : ""; return o ? `${b} on ${o}` : b; };
-
 async function settingsView() {
   const u = (state.user = await api("/api/me"));
   renderShell();
   const [sessions, activity] = await Promise.all([api("/api/me/sessions"), api("/api/me/activity")]);
-  const mfaLocked = u.role === "doctor" && u.mfa_required;
+  const mfaLocked = u.role !== "patient" && u.mfa_required;
   app.innerHTML = `
   ${pageHead({ title: "Settings", sub: "Your sign-in and security." })}
   ${u.requirement === "password_change_required" ? `<div class="alert warn" style="margin-bottom:16px">${icon("key")}<div><b>Choose your own password to continue.</b> You signed in with a temporary password.</div></div>` : ""}
-  ${u.requirement === "mfa_setup_required" ? `<div class="alert warn" style="margin-bottom:16px">${icon("shield")}<div><b>Turn on two-factor sign-in to continue.</b> It is compulsory for doctors because your account can open patients' health records.</div></div>` : ""}
+  ${u.requirement === "mfa_setup_required" ? `<div class="alert warn" style="margin-bottom:16px">${icon("shield")}<div><b>Turn on two-factor sign-in to continue.</b> It is compulsory for doctors and administrators because these accounts can open patients' data.</div></div>` : ""}
   <div class="grid g2">
     <section class="panel"><div class="panel-head"><h2>Password</h2></div><form id="pw"><div class="panel-body">
       <label style="margin-top:0">Current password</label><input type="password" name="old_password" required autocomplete="current-password">
@@ -946,22 +961,22 @@ async function settingsView() {
     <section class="panel"><div class="panel-head"><h2>Two-factor sign-in</h2>${u.mfa_enabled ? '<span class="badge good"><span class="dot good"></span>On</span>' : '<span class="badge warn">Off</span>'}</div><div class="panel-body">
       <p class="small" style="margin-top:0">Signing in then also needs a 6-digit code from an authenticator app (Google Authenticator, Microsoft Authenticator, …) on your phone. Each code works once.</p>
       <div id="mfabox">${u.mfa_enabled
-        ? (mfaLocked ? `<p class="small muted">${icon("lock", "sm")} Compulsory for doctors. To move it to a new phone, set it up again below.</p><button class="btn secondary" id="mfaon">${icon("refresh", "sm")}Set up on a new phone</button>`
+        ? (mfaLocked ? `<p class="small muted">${icon("lock", "sm")} Compulsory for doctors and administrators. To move it to a new phone, set it up again below.</p><button class="btn secondary" id="mfaon">${icon("refresh", "sm")}Set up on a new phone</button>`
           : `<form id="mfaoff"><label>Password</label><input type="password" name="password" required autocomplete="current-password"><label>Current code</label><div class="row" style="flex-wrap:nowrap"><input name="code" inputmode="numeric" maxlength="6" required placeholder="6-digit code"><button class="btn secondary">Turn off</button></div></form>`)
         : `<button class="btn" id="mfaon">${icon("shield", "sm")}Set up two-factor sign-in</button>`}</div></div></section>
     <section class="panel"><div class="panel-head"><h2>Signed-in devices</h2>${sessions.length > 1 ? '<button class="btn small secondary" id="others">Sign out other devices</button>' : ""}</div>
       <div class="list">${sessions.map((x) => `<div class="list-item">${icon(x.current ? "check-circle" : "user")}<div class="grow"><div class="title">${esc(device(x.device))}${x.current ? ' <span class="badge good">this device</span>' : ""}</div><div class="meta">${esc(x.ip || "")} · signed in ${fmtDate(x.created)} · last active ${fmtDate(x.last_seen)}</div></div></div>`).join("")}</div></section>
     <section class="panel"><div class="panel-head"><h2>Recent security activity</h2><span class="hint">tell your doctor or admin about anything you don't recognise</span></div>
-      ${activity.length ? `<div class="table-wrap"><table><tbody>${activity.slice(0, 10).map((e) => `<tr><td class="muted" style="white-space:nowrap">${fmtDate(e.at)}</td><td>${/failed|locked|expired/.test(e.event) ? '<span class="dot bad"></span> ' : ""}${esc(EVENT_TEXT[e.event] || e.event)}</td><td class="small muted">${esc(e.ip || "")} · ${esc(device(e.device))}</td></tr>`).join("")}</tbody></table></div>` : empty("No activity yet", "", { ic: "shield" })}</section>
-    <section class="panel"><div class="panel-head"><h2>Profile</h2></div><div class="panel-body"><div class="row" style="gap:14px">${avatar(u.full_name, "lg")}<div><b>${esc(u.full_name)}</b><div class="small muted">@${esc(u.username)} · ${u.role === "doctor" ? "Doctor" : "Patient"}</div></div></div></div></section>
+      ${activity.length ? `<div class="table-wrap"><table><tbody>${activity.slice(0, 10).map((e) => `<tr><td class="muted" style="white-space:nowrap">${fmtDate(e.at)}</td><td>${/failed|locked|expired/.test(e.event) ? '<span class="dot bad"></span> ' : ""}${esc(eventText(e.event))}</td><td class="small muted">${esc(e.ip || "")} · ${esc(device(e.device))}</td></tr>`).join("")}</tbody></table></div>` : empty("No activity yet", "", { ic: "shield" })}</section>
+    <section class="panel"><div class="panel-head"><h2>Profile</h2></div><div class="panel-body"><div class="row" style="gap:14px">${avatar(u.full_name, "lg")}<div><b>${esc(u.full_name)}</b><div class="small muted">@${esc(u.username)} · ${ROLE[u.role]}</div></div></div></div></section>
   </div>`;
   $("#pw").onsubmit = async (e) => {
     e.preventDefault();
     try {
       const r = await api("/api/me/password", { method: "POST", body: Object.fromEntries(new FormData(e.target)) });
       toast(r.other_sessions_signed_out ? `Password changed - ${r.other_sessions_signed_out} other device(s) signed out` : "Password changed");
-      state.user = await api("/api/me"); location.hash = state.user.requirement ? "#/settings" : "#/";
-      if (state.user.requirement) settingsView();
+      state.user = await api("/api/me"); location.hash = requirementPage(state.user.requirement);
+      if (location.hash === "#/settings") settingsView();
     } catch (ex) { toast(ex.message, 5000); }
   };
   if ($("#others")) $("#others").onclick = async () => { const r = await api("/api/me/sessions/revoke_others", { method: "POST" }); toast(`${r.signed_out} other device(s) signed out`); settingsView(); };

@@ -8,6 +8,7 @@ from the environment - see docs/OPERATIONS.md. Security design and audit: docs/s
 from __future__ import annotations
 
 import asyncio
+import contextvars
 import datetime as dt
 import json
 import logging
@@ -33,6 +34,7 @@ from .config import (DATA_DIR, MAX_BODY_BYTES, MAX_UPLOAD_BYTES, SESSION_HOURS, 
 from .db import Assignment, AuditLog, AuthSession, Baseline, RepLabel, SessionLocal, User, init_db, now  # noqa: E402
 from .db import Session as ExSession  # noqa: E402
 from .engine import LiveSession  # noqa: E402
+from .privacy import age_problem, consent_state, data_open  # noqa: E402
 from .ratelimit import limiter  # noqa: E402
 
 _PROD = production()
@@ -55,7 +57,7 @@ if not seclog.handlers:
         seclog.addHandler(_f)
     except OSError:
         pass
-ALERT = {"login_failed_burst", "mfa_locked", "mfa_disabled", "mfa_enabled", "password_changed", "patient_password_reset",
+ALERT = {"account_closed", "breach_notice_sent", "login_failed_burst", "mfa_locked", "mfa_disabled", "mfa_enabled", "password_changed", "patient_password_reset",
          "sessions_revoked", "csrf_blocked", "ws_origin_blocked", "temp_password_expired"}
 COOKIE = "rn_session"
 
@@ -93,9 +95,27 @@ def user_agent(conn) -> str:
     return (conn.headers.get("user-agent") or "")[:200]
 
 
-def audit(s, user_id, action, detail="", request=None):
-    ip, ua = (client_ip(request), user_agent(request)) if request is not None else (None, None)
-    s.add(AuditLog(user_id=user_id, action=action, detail=detail[:500], ip=ip, user_agent=ua))
+_CLIENT = contextvars.ContextVar("client", default=(None, None))      # (address, device) of the request being answered
+
+
+class ClientInfo:
+    """Remembers who is asking for the duration of a request or live session, so that every audit entry has the address
+    and device without each endpoint having to pass them on."""
+
+    def __init__(self, app):
+        self.app = app
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] in ("http", "websocket"):
+            ua = dict(scope.get("headers") or []).get(b"user-agent", b"").decode("latin-1")[:200]
+            _CLIENT.set((scope["client"][0] if scope.get("client") else "unknown", ua))
+        await self.app(scope, receive, send)
+
+
+def audit(s, user_id, action, detail="", request=None, patient_id=None, long=False):
+    """Commits s. patient_id: whose data it was about (the patient sees who opened their record under My data)."""
+    ip, ua = (client_ip(request), user_agent(request)) if request is not None else _CLIENT.get()
+    s.add(AuditLog(user_id=user_id, patient_id=patient_id, action=action, detail=detail if long else detail[:500], ip=ip, user_agent=ua))
     s.commit()
     if action in ALERT:
         seclog.warning(json.dumps(dict(event=action, user_id=user_id, detail=detail[:200], ip=ip, at=now().isoformat() + "Z")))
@@ -144,7 +164,7 @@ def session_user(s, token: str) -> tuple[User, AuthSession] | None:
     if a is None or a.revoked or a.expires < t or a.last_seen < t - dt.timedelta(minutes=SESSION_IDLE_MINUTES):
         return None
     u = s.get(User, int(data["sub"]))
-    if u is None or a.user_id != u.id:
+    if u is None or a.user_id != u.id or u.closed_at is not None:
         return None
     if (t - a.last_seen).total_seconds() > 60:
         a.last_seen = t
@@ -155,14 +175,28 @@ def session_user(s, token: str) -> tuple[User, AuthSession] | None:
 # endpoints a user may still call before changing a temporary password / setting up compulsory two-factor
 SETUP_PATHS = ("/api/me", "/api/me/password", "/api/me/mfa/setup", "/api/me/mfa/enable", "/api/auth/logout",
                "/api/me/sessions", "/api/me/sessions/revoke_others", "/api/me/activity")
+# ... and what a patient may do without (or after withdrawing) consent: read the notice, agree, and use their rights
+CONSENT_PATHS = SETUP_PATHS + ("/api/me/consent", "/api/me/consent/withdraw", "/api/me/data", "/api/me/data/export",
+                               "/api/me/nominee", "/api/me/requests", "/api/me/notices", "/api/me/mfa/disable")
+CONSENT_PREFIXES = ("/api/me/requests/", "/api/me/notices/")
+STAFF = ("doctor", "admin")
 
 
 def pending_requirement(u: User) -> dict | None:
     if u.must_change_pw:
         return dict(code="password_change_required", message="Choose your own password first (Settings).")
-    if u.role == "doctor" and require_doctor_mfa() and not u.mfa_enabled:
-        return dict(code="mfa_setup_required", message="Doctors must turn on two-factor sign-in first (Settings).")
+    if u.role in STAFF and require_doctor_mfa() and not u.mfa_enabled:
+        return dict(code="mfa_setup_required", message="Doctors and administrators must turn on two-factor sign-in first (Settings).")
+    if u.role == "patient" and consent_state(u) != "given":
+        return dict(code="consent_required", message="Read the privacy notice and agree to it first.")
     return None
+
+
+def allowed_before(code: str, path: str) -> bool:
+    """May this path be used while the requirement `code` is still open?"""
+    if code == "consent_required":
+        return path in CONSENT_PATHS or path.startswith(CONSENT_PREFIXES)
+    return path in SETUP_PATHS
 
 
 def current_user(request: Request, s=Depends(db)) -> User:
@@ -173,7 +207,7 @@ def current_user(request: Request, s=Depends(db)) -> User:
     u, a = found
     request.state.sid = a.id
     req = pending_requirement(u)
-    if req and request.url.path not in SETUP_PATHS:
+    if req and not allowed_before(req["code"], request.url.path):
         raise HTTPException(403, req)
     return u
 
@@ -184,10 +218,15 @@ def doctor_only(u: User = Depends(current_user)) -> User:
     return u
 
 
-def patient_of(s, doctor: User, pid: int) -> User:
+def patient_of(s, doctor: User, pid: int, account_only: bool = False) -> User:
+    """The doctor's own patient, or 404. A patient who withdrew their consent: 403, except for what concerns only their
+    account (account_only: a new password, without which they could not sign in and agree again)."""
     p = s.get(User, pid)
-    if not p or p.role != "patient" or p.doctor_id != doctor.id:
+    if not p or p.role != "patient" or p.doctor_id != doctor.id or p.closed_at is not None:
         raise HTTPException(404, "Patient not found")
+    if not account_only and not data_open(p):
+        raise HTTPException(403, dict(code="consent_withdrawn", name=p.full_name, since=p.consent_withdrawn.isoformat() + "Z",
+                                      message=f"{p.full_name} withdrew their consent, so their record is closed."))
     return p
 
 
@@ -195,7 +234,8 @@ def user_json(u: User):
     req = pending_requirement(u)
     return dict(id=u.id, role=u.role, username=u.username, full_name=u.full_name, mfa_enabled=u.mfa_enabled,
                 must_change_pw=u.must_change_pw, condition=u.condition, birth_year=u.birth_year,
-                requirement=req["code"] if req else None, mfa_required=u.role == "doctor" and require_doctor_mfa())
+                requirement=req["code"] if req else None, mfa_required=u.role in STAFF and require_doctor_mfa(),
+                consent=consent_state(u), consent_at=u.consent_at.isoformat() + "Z" if u.consent_at else None)
 
 
 def assignment_json(a: Assignment):
@@ -310,6 +350,8 @@ def login(body: LoginIn, request: Request, response: Response, s=Depends(db)):
     if u.must_change_pw and u.temp_pw_expires and u.temp_pw_expires < now():
         audit(s, u.id, "temp_password_expired", request=request)
         raise HTTPException(401, "This temporary password has expired - ask your doctor for a new one.")
+    if u.closed_at is not None:                      # only said to somebody who knows the password
+        raise HTTPException(403, "This account was closed at the patient's request.")
     if u.mfa_enabled:
         return dict(mfa_required=True, mfa_token=sec.make_token(u.id, u.role, stage="mfa"))
     token = start_session(s, u, request)
@@ -324,7 +366,7 @@ def mfa_verify(body: CodeIn, request: Request, response: Response, s=Depends(db)
     if not data or data.get("stage") != "mfa":
         raise HTTPException(401, "Sign-in expired, start again")
     u = s.get(User, int(data["sub"]))
-    if u is None or not u.mfa_enabled:
+    if u is None or not u.mfa_enabled or u.closed_at is not None:
         raise HTTPException(401, "Sign-in expired, start again")
     if u.mfa_locked_until and u.mfa_locked_until > now():
         minutes = max(1, math.ceil((u.mfa_locked_until - now()).total_seconds() / 60))
@@ -434,8 +476,8 @@ def mfa_enable(body: CodeIn, request: Request, u: User = Depends(current_user), 
 def mfa_disable(body: DisableMfaIn, request: Request, u: User = Depends(current_user), s=Depends(db)):
     """Needs the password AND a current code. Doctors cannot turn it off where it is compulsory."""
     u = s.get(User, u.id)
-    if u.role == "doctor" and require_doctor_mfa():
-        raise HTTPException(403, "Two-factor sign-in is compulsory for doctors.")
+    if u.role in STAFF and require_doctor_mfa():
+        raise HTTPException(403, "Two-factor sign-in is compulsory for doctors and administrators.")
     _check_own_password(s, u, body.password, request)
     if u.mfa_enabled:
         step = sec.totp_step(u.totp_secret, body.code, u.totp_last_step or 0)
@@ -466,7 +508,8 @@ def revoke_other_sessions(request: Request, u: User = Depends(current_user), s=D
 
 
 SHOWN_EVENTS = {"login", "login_mfa", "login_failed", "login_failed_burst", "mfa_failed", "mfa_locked", "mfa_enabled",
-                "mfa_disabled", "password_changed", "sessions_revoked", "logout", "reauth_failed", "temp_password_expired"}
+                "mfa_disabled", "password_changed", "sessions_revoked", "logout", "reauth_failed", "temp_password_expired",
+                "consent_given", "consent_withdrawn", "data_exported"}
 
 
 @app.get("/api/me/activity")
@@ -510,10 +553,28 @@ class PatientIn(BaseModel):
     birth_year: int | None = Field(None, ge=1900, le=2100)
 
 
+def _shown(rows) -> str:
+    """Audit text for a list: the patients on it, as ',3,7,12,' (searched by the administrator's access log)."""
+    return "," + ",".join(str(p["id"]) for p in rows) + ","
+
+
 @app.get("/api/patients")
 def list_patients(d: User = Depends(doctor_only), s=Depends(db)):
+    rows = patient_rows(s, d)
+    if rows:
+        audit(s, d.id, "patient_list_viewed", _shown(rows), long=True)
+    return rows
+
+
+def patient_rows(s, d: User) -> list[dict]:
+    """The doctor's patients with this week's figures. One who withdrew their consent: name and account only."""
     out = []
-    for p in s.query(User).filter(User.role == "patient", User.doctor_id == d.id).order_by(User.full_name):
+    pats = s.query(User).filter(User.role == "patient", User.doctor_id == d.id, User.closed_at.is_(None)).all()
+    for p in sorted(pats, key=lambda p: p.full_name.lower()):     # names are encrypted: sorted here, not in SQL
+        if not data_open(p):
+            out.append(dict(user_json(p), condition=None, birth_year=None, assignments=0, sessions=0, last_session=None, last_score=None,
+                            recent_scores=[], score_trend=None, sessions_week=0, planned_week=0, adherence_week=None))
+            continue
         ss = s.query(ExSession).filter(ExSession.patient_id == p.id, ExSession.ended.isnot(None)).order_by(ExSession.started.desc()).all()
         week = [x for x in ss if x.started > now() - dt.timedelta(days=7)]
         act = s.query(Assignment).filter(Assignment.patient_id == p.id, Assignment.active.is_(True)).all()
@@ -534,8 +595,10 @@ def list_patients(d: User = Depends(doctor_only), s=Depends(db)):
 @app.get("/api/overview")
 def overview(d: User = Depends(doctor_only), s=Depends(db)):
     """Doctor's home: this week's figures (vs last week), patients needing attention, recent sessions."""
-    pats = list_patients(d, s)
-    ids = [p["id"] for p in pats]
+    pats = patient_rows(s, d)
+    if pats:
+        audit(s, d.id, "overview_viewed", _shown(pats), long=True)
+    ids = [p["id"] for p in pats if p["consent"] != "withdrawn"]
     t = now()
     ss = (s.query(ExSession).filter(ExSession.patient_id.in_(ids), ExSession.ended.isnot(None),
                                     ExSession.started > t - dt.timedelta(days=14)).order_by(ExSession.started.desc()).all()) if ids else []
@@ -581,6 +644,8 @@ def overview(d: User = Depends(doctor_only), s=Depends(db)):
 def create_patient(body: PatientIn, request: Request, d: User = Depends(doctor_only), s=Depends(db)):
     limiter.check(f"create-patient:{d.id}", 30, 3600)
     uname = body.username.strip().lower()
+    if age_problem(body.birth_year):
+        raise HTTPException(400, age_problem(body.birth_year))
     if s.query(User).filter(User.username == uname).first():
         raise HTTPException(400, "That username is taken")
     pw = sec.new_temp_password()
@@ -589,13 +654,14 @@ def create_patient(body: PatientIn, request: Request, d: User = Depends(doctor_o
              condition=body.condition, birth_year=body.birth_year)
     s.add(p)
     s.commit()
-    audit(s, d.id, "patient_created", uname, request=request)
+    audit(s, d.id, "patient_created", uname, request=request, patient_id=p.id)
     return dict(patient=user_json(p), temporary_password=pw)
 
 
 @app.get("/api/patients/{pid}")
 def get_patient(pid: int, d: User = Depends(doctor_only), s=Depends(db)):
     p = patient_of(s, d, pid)
+    audit(s, d.id, "patient_viewed", p.username, patient_id=p.id)
     asg = s.query(Assignment).filter(Assignment.patient_id == p.id).order_by(Assignment.created.desc()).all()
     ss = s.query(ExSession).filter(ExSession.patient_id == p.id, ExSession.ended.isnot(None)).order_by(ExSession.started.desc()).all()
     bl = s.query(Baseline).filter(Baseline.patient_id == p.id).order_by(Baseline.created.desc()).all()
@@ -611,13 +677,13 @@ def reset_password(pid: int, request: Request, d: User = Depends(doctor_only), s
     """New temporary password (expires, must be changed at first sign-in); every device of the patient is signed out.
     Two-factor is reset too - this is the recovery path for a patient who lost their phone."""
     limiter.check(f"reset:{d.id}", 20, 3600)
-    p = patient_of(s, d, pid)
+    p = patient_of(s, d, pid, account_only=True)
     pw = sec.new_temp_password()
     p.pw_hash, p.must_change_pw, p.mfa_enabled, p.totp_secret = sec.hash_password(pw), True, False, None
     p.temp_pw_expires, p.totp_pending, p.mfa_failed, p.mfa_locked_until = now() + dt.timedelta(hours=TEMP_PASSWORD_HOURS), None, 0, None
     s.commit()
     n = revoke_sessions(s, p.id)
-    audit(s, d.id, "patient_password_reset", f"{p.username}: {n} session(s) signed out", request=request)
+    audit(s, d.id, "patient_password_reset", f"{p.username}: {n} session(s) signed out", request=request, patient_id=p.id)
     audit(s, p.id, "sessions_revoked", "password reset by the doctor", request=request)
     return dict(temporary_password=pw, expires_hours=TEMP_PASSWORD_HOURS)
 
@@ -649,7 +715,7 @@ def add_assignment(pid: int, body: AssignIn, d: User = Depends(doctor_only), s=D
                    per_week=body.per_week, notes=body.notes[:1000])
     s.add(a)
     s.commit()
-    audit(s, d.id, "assignment_added", f"{p.username}:{body.exercise}")
+    audit(s, d.id, "assignment_added", f"{p.username}:{body.exercise}", patient_id=p.id)
     return assignment_json(a)
 
 
@@ -667,6 +733,7 @@ def edit_assignment(aid: int, body: AssignPatch, d: User = Depends(doctor_only),
     a = s.get(Assignment, aid)
     if not a or a.doctor_id != d.id:
         raise HTTPException(404, "Not found")
+    p = patient_of(s, d, a.patient_id)
     if body.active and not a.active and not available(s, a.exercise):
         raise HTTPException(400, "This exercise is not published right now - publish (or restore) it first")
     ch = body.model_dump(exclude_none=True)
@@ -680,7 +747,7 @@ def edit_assignment(aid: int, body: AssignPatch, d: User = Depends(doctor_only),
     if "notes" in ch and before["notes"] != a.notes:
         changed.append("notes")
     if changed:
-        audit(s, d.id, "assignment_edited", f"{s.get(User, a.patient_id).username}:{a.exercise}:{','.join(changed)}"[:300])
+        audit(s, d.id, "assignment_edited", f"{p.username}:{a.exercise}:{','.join(changed)}"[:300], patient_id=p.id)
     return assignment_json(a)
 
 
@@ -699,11 +766,11 @@ def remove_assignment(aid: int, d: User = Depends(doctor_only), s=Depends(db)):
     a = s.get(Assignment, aid)
     if not a or a.doctor_id != d.id:
         raise HTTPException(404, "Not found")
-    p = s.get(User, a.patient_id)
+    p = patient_of(s, d, a.patient_id)
     s.query(ExSession).filter(ExSession.assignment_id == a.id).update({ExSession.assignment_id: None})
     s.delete(a)
     s.commit()
-    audit(s, d.id, "assignment_removed", f"{p.username}:{a.exercise}")
+    audit(s, d.id, "assignment_removed", f"{p.username}:{a.exercise}", patient_id=p.id)
     return dict(ok=True)
 
 
@@ -713,7 +780,8 @@ PATIENT_DELETE_HOURS = 24      # a patient may delete (redo) their own session t
 @app.delete("/api/sessions/{sid}")
 def delete_session(sid: int, u: User = Depends(current_user), s=Depends(db)):
     """Delete a session: the patient's own within PATIENT_DELETE_HOURS (to redo a failed one), or any session of a
-    doctor's patient. Logged in the audit log."""
+    doctor's patient. It disappears everywhere at once and is erased for good after the retention period
+    (app/server/privacy.py). Logged in the audit log."""
     x = s.get(ExSession, sid)
     if not x:
         raise HTTPException(404, "Not found")
@@ -721,12 +789,12 @@ def delete_session(sid: int, u: User = Depends(current_user), s=Depends(db)):
     is_doctor = u.role == "doctor" and owner.doctor_id == u.id
     if not (is_doctor or u.id == x.patient_id):
         raise HTTPException(404, "Not found")
+    if is_doctor:
+        patient_of(s, u, owner.id)
     if not is_doctor and (x.ended or x.started) < now() - dt.timedelta(hours=PATIENT_DELETE_HOURS):
         raise HTTPException(403, f"You can delete a session for {PATIENT_DELETE_HOURS} hours after it - ask your doctor to delete an older one.")
-    s.query(RepLabel).filter(RepLabel.session_id == x.id).delete()
-    s.delete(x)
-    s.commit()
-    audit(s, u.id, "session_deleted", f"{owner.username}:{x.exercise}:{sid}:{x.reps} reps")
+    x.deleted_at = now()
+    audit(s, u.id, "session_deleted", f"{owner.username}:{x.exercise}:{sid}:{x.reps} reps", patient_id=owner.id)
     return dict(ok=True)
 
 
@@ -735,18 +803,17 @@ def get_session(sid: int, u: User = Depends(current_user), s=Depends(db)):
     x = s.get(ExSession, sid)
     if not x:
         raise HTTPException(404, "Not found")
-    owner = s.get(User, x.patient_id)
-    if not (u.id == x.patient_id or (u.role == "doctor" and owner.doctor_id == u.id)):
-        raise HTTPException(404, "Not found")
-    if u.role == "doctor":
-        audit(s, u.id, "session_viewed", str(sid))
+    if u.id != x.patient_id:                     # not one's own: only the patient's doctor
+        if u.role != "doctor":
+            raise HTTPException(404, "Not found")
+        audit(s, u.id, "session_viewed", str(sid), patient_id=patient_of(s, u, x.patient_id).id)
     return session_json(x, detail=True)
 
 
 @app.get("/api/patients/{pid}/progress")
 def progress(pid: int, u: User = Depends(current_user), s=Depends(db)):
     if u.role == "doctor":
-        patient_of(s, u, pid)
+        audit(s, u.id, "progress_viewed", patient_id=patient_of(s, u, pid).id)
     elif u.id != pid:
         raise HTTPException(404, "Not found")
     from .progress import progress_report
@@ -758,13 +825,13 @@ def report_pdf(pid: int, request: Request, u: User = Depends(current_user), s=De
     limiter.check(f"report:{u.id}", 20, 60)
     if u.role == "doctor":
         p = patient_of(s, u, pid)
-    elif u.id == pid:
+    elif u.id == pid and u.role == "patient":
         p = s.get(User, pid)
     else:
         raise HTTPException(404, "Not found")
     from .reports import patient_pdf
     pdf = patient_pdf(s, p)
-    audit(s, u.id, "report_pdf", p.username)
+    audit(s, u.id, "report_pdf", p.username, patient_id=p.id)
     return Response(pdf, media_type="application/pdf",
                     headers={"Content-Disposition": f'inline; filename="rehabnet_{p.username}.pdf"'})
 
@@ -869,6 +936,9 @@ async def ws_session(ws: WebSocket):
         if pending_requirement(u):
             await fail(pending_requirement(u)["message"])
             return
+        if u.role == "admin":
+            await fail("Administrators cannot record sessions.")
+            return
         if limiter.hit(f"ws-start:{u.id}", 10, 60):
             await fail("Too many sessions started - wait a minute.")
             return
@@ -972,10 +1042,13 @@ async def ws_session(ws: WebSocket):
     finally:
         if uid is not None:
             _WS_ACTIVE[uid] = max(0, _WS_ACTIVE.get(uid, 1) - 1)
+        if rec is not None and not discard:           # consent withdrawn (or account closed) during the session: keep nothing
+            withdrawn, closed = s.query(User.consent_withdrawn, User.closed_at).filter(User.id == uid).one()
+            discard = withdrawn is not None or closed is not None
         if discard and rec is not None:
             s.delete(rec)
             s.commit()
-            audit(s, uid, "session_discarded", f"{rec.exercise}:{len(live.results) if live else 0} reps")
+            audit(s, uid, "session_discarded", patient_id=uid if u.role == "patient" else None, detail=f"{rec.exercise}:{len(live.results) if live else 0} reps")
             try:
                 await ws.send_text(json.dumps(dict(type="summary", session_id=None, reps=0, discarded=True)))
                 await ws.close()
@@ -1021,6 +1094,7 @@ def suggest_baseline(pid: int, sid: int, d: User = Depends(doctor_only), s=Depen
     x = s.get(ExSession, sid)
     if not x or x.patient_id != p.id:
         raise HTTPException(404, "Session not found")
+    audit(s, d.id, "baseline_viewed", str(sid), patient_id=p.id)
     from .baseline import select_baseline_reps
     data = sec.decrypt_json(x.data_enc) or {}
     reps, segs = data.get("reps", []), data.get("segments", [])
@@ -1049,7 +1123,7 @@ def set_baseline(pid: int, sid: int, body: BaselineIn | None = None, d: User = D
     b = Baseline(patient_id=p.id, exercise=x.exercise, side=x.side, data_enc=sec.encrypt_json(data))
     s.add(b)
     s.commit()
-    audit(s, d.id, "baseline_set", f"{p.username}:{x.exercise}:{sid}:{len(data['reps'])}")
+    audit(s, d.id, "baseline_set", f"{p.username}:{x.exercise}:{sid}:{len(data['reps'])}", patient_id=p.id)
     return dict(ok=True, reps=len(data["reps"]), baseline=baseline_json(b))
 
 
@@ -1081,6 +1155,7 @@ def preview_baseline_update(pid: int, bid: int, d: User = Depends(doctor_only), 
     p = patient_of(s, d, pid)
     b = _baseline_of(s, p, bid)
     up, data = _proposed_baseline(s, b)
+    audit(s, d.id, "baseline_viewed", b.exercise, patient_id=p.id)
     old = sec.decrypt_json(b.data_enc) or {}
     return dict(sessions=up["sessions"], reps=len(data["reps"]), count_rom=data["count_rom"],
                 old_count_rom=old.get("count_rom"), recent_rom=up["recent_rom"])
@@ -1101,7 +1176,7 @@ def accept_baseline_update(pid: int, bid: int, d: User = Depends(doctor_only), s
     nb = Baseline(patient_id=p.id, exercise=b.exercise, side=b.side, data_enc=sec.encrypt_json(data))
     s.add(nb)
     s.commit()
-    audit(s, d.id, "baseline_updated", f"{p.username}:{b.exercise}:{','.join(map(str, up['sessions']))}:{len(data['reps'])}")
+    audit(s, d.id, "baseline_updated", f"{p.username}:{b.exercise}:{','.join(map(str, up['sessions']))}:{len(data['reps'])}", patient_id=p.id)
     return dict(ok=True, reps=len(data["reps"]), baseline=baseline_json(nb))
 
 
@@ -1117,7 +1192,7 @@ def dismiss_baseline_update(pid: int, bid: int, d: User = Depends(doctor_only), 
     data["update_dismissed_through"] = max(up["sessions"])
     b.data_enc = sec.encrypt_json(data)
     s.commit()
-    audit(s, d.id, "baseline_update_dismissed", f"{p.username}:{b.exercise}:{max(up['sessions'])}")
+    audit(s, d.id, "baseline_update_dismissed", f"{p.username}:{b.exercise}:{max(up['sessions'])}", patient_id=p.id)
     return dict(ok=True)
 
 
@@ -1126,7 +1201,7 @@ def clear_baseline(pid: int, exercise: str, d: User = Depends(doctor_only), s=De
     p = patient_of(s, d, pid)
     n = s.query(Baseline).filter(Baseline.patient_id == p.id, Baseline.exercise == exercise).delete()
     s.commit()
-    audit(s, d.id, "baseline_cleared", f"{p.username}:{exercise}")
+    audit(s, d.id, "baseline_cleared", f"{p.username}:{exercise}", patient_id=p.id)
     return dict(ok=True, removed=n)
 
 
@@ -1237,6 +1312,7 @@ async def security_pipeline(request: Request, call_next):
 
 
 app.add_middleware(BodyLimit)
+app.add_middleware(ClientInfo)
 
 
 @app.exception_handler(HTTPException)
@@ -1251,6 +1327,12 @@ _custom.install(app)
 _s0 = SessionLocal()
 _custom.load_registry(_s0)
 _s0.close()
+
+# data protection: consent, My data, the administrator's pages; erases what is past its retention period
+from . import privacy as _privacy  # noqa: E402
+
+_privacy.install(app)
+_privacy.start_retention()
 
 app.mount("/vendor", StaticFiles(directory=os.path.join(WEB_DIR, "vendor")), name="vendor")
 app.mount("/media", StaticFiles(directory=os.path.join(WEB_DIR, "media")), name="media")

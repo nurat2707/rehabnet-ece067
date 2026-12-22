@@ -20,7 +20,7 @@ from app.server.config import TEMP_PASSWORD_HOURS  # noqa: E402
 from app.server.db import AuditLog, SessionLocal, User, init_db, now  # noqa: E402
 
 
-def main():
+def main(role="doctor"):
     ap = argparse.ArgumentParser()
     ap.add_argument("--username", required=True)
     ap.add_argument("--name", required=True)
@@ -33,13 +33,13 @@ def main():
     if s.query(User).filter(User.username == uname).first():
         sys.exit("that username is taken")
     pw = sec.new_temp_password()
-    u = User(role="doctor", username=uname, full_name=a.name.strip()[:120], pw_hash=sec.hash_password(pw), must_change_pw=True,
+    u = User(role=role, username=uname, full_name=a.name.strip()[:120], pw_hash=sec.hash_password(pw), must_change_pw=True,
              temp_pw_expires=now() + dt.timedelta(hours=TEMP_PASSWORD_HOURS))
     s.add(u)
     s.commit()
-    s.add(AuditLog(user_id=None, action="doctor_created", detail=uname, ip="cli"))
+    s.add(AuditLog(user_id=None, action=f"{role}_created", detail=uname, ip="cli"))
     s.commit()
-    print(f"Doctor '{uname}' created. Temporary password (valid {TEMP_PASSWORD_HOURS:.0f} h): {pw}")
+    print(f"{'Doctor' if role == 'doctor' else 'Administrator'} '{uname}' created. Temporary password (valid {TEMP_PASSWORD_HOURS:.0f} h): {pw}")
 
 
 if __name__ == "__main__":

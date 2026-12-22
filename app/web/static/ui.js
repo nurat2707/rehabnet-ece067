@@ -3,7 +3,7 @@
 // The sign-in lives in an HttpOnly cookie set by the server: page scripts never see the login token
 // (docs/security_audit.md M-3). Every request carries the X-Requested-With header the server requires (CSRF).
 export const state = { user: null, exercises: [] };
-const REQUIREMENTS = new Set(["password_change_required", "mfa_setup_required"]);
+const REQUIREMENTS = { password_change_required: "#/settings", mfa_setup_required: "#/settings", consent_required: "#/consent" };
 
 export async function api(path, opts = {}) {
   const headers = { "Content-Type": "application/json", "X-Requested-With": "RehabNet", ...(opts.headers || {}) };
@@ -11,21 +11,21 @@ export async function api(path, opts = {}) {
   const ct = res.headers.get("content-type") || "";
   const data = ct.includes("json") ? await res.json() : await res.blob();
   if (res.status === 401 && !path.startsWith("/api/auth") && path !== "/api/me") { state.user = null; location.hash = "#/login"; throw new Error("Please sign in again"); }
-  if (res.status === 403 && data?.detail && REQUIREMENTS.has(data.detail.code)) {
+  if (res.status === 403 && data?.detail && REQUIREMENTS[data.detail.code]) {
     if (state.user) state.user.requirement = data.detail.code;
-    location.hash = "#/settings";
+    location.hash = REQUIREMENTS[data.detail.code];
     throw new Error(data.detail.message);
   }
   if (!res.ok) {
     const d = data && data.detail;
-    throw new Error((typeof d === "string" ? d : d?.message || d?.[0]?.msg) || "Something went wrong");
+    throw Object.assign(new Error((typeof d === "string" ? d : d?.message || d?.[0]?.msg) || "Something went wrong"), { code: d?.code, detail: d });
   }
   return data;
 }
 
 export async function logout() {
   try { await api("/api/auth/logout", { method: "POST" }); } catch { /* already signed out */ }
-  state.user = null; location.hash = "#/login";
+  state.user = null; state.notices = null; $("#notices").innerHTML = ""; location.hash = "#/login";
 }
 
 export const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -155,6 +155,20 @@ export function fmtDate(iso, withTime = true) {
   const d = new Date(iso);
   return d.toLocaleDateString(undefined, { day: "numeric", month: "short" }) + (withTime ? " " + d.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" }) : "");
 }
+// audit log entries in plain words (Settings, the administrator's access log)
+const EVENT_TEXT = { login: "Signed in", login_mfa: "Signed in (two-factor)", login_failed: "Failed sign-in", login_failed_burst: "Many failed sign-ins",
+  mfa_failed: "Wrong two-factor code", mfa_locked: "Two-factor locked after wrong codes", mfa_enabled: "Two-factor turned on", mfa_disabled: "Two-factor turned off",
+  password_changed: "Password changed", sessions_revoked: "Other devices signed out", logout: "Signed out", reauth_failed: "Wrong password confirmation",
+  temp_password_expired: "Expired temporary password used", consent_given: "Agreed to the privacy notice", consent_withdrawn: "Withdrew consent",
+  consent_refused_age: "Refused: not an adult", data_exported: "Downloaded their data", nominee_set: "Named a person to act for them", nominee_removed: "Removed the person to act for them",
+  request_made: "Sent a request", request_cancelled: "Cancelled a request", request_answered: "Answered a request", account_closed: "Closed an account",
+  retention_erased: "Erased expired data", breach_notice_sent: "Sent a breach notice", breach_notice_seen: "Read a breach notice", breach_step: "Updated a breach record",
+  patient_list_viewed: "Opened the patient list", overview_viewed: "Opened the overview", patient_viewed: "Opened a patient's record", progress_viewed: "Opened a patient's progress",
+  session_viewed: "Opened a session", report_pdf: "Downloaded a report", baseline_viewed: "Opened a baseline", people_viewed: "Opened the list of accounts",
+  requests_viewed: "Opened the requests", audit_viewed: "Opened the access log", patient_password_reset: "Reset a patient's password" };
+export const eventText = (e) => EVENT_TEXT[e] || (e.charAt(0).toUpperCase() + e.slice(1)).replace(/_/g, " ");
+export const device = (ua) => { ua = ua || ""; const b = /Edg\//.test(ua) ? "Edge" : /Chrome\//.test(ua) ? "Chrome" : /Firefox\//.test(ua) ? "Firefox" : /Safari\//.test(ua) ? "Safari" : ua ? "Other client" : "Unknown";
+  const o = /Windows/.test(ua) ? "Windows" : /Android/.test(ua) ? "Android" : /iPhone|iPad/.test(ua) ? "iOS" : /Mac OS/.test(ua) ? "macOS" : /Linux/.test(ua) ? "Linux" : ""; return o ? `${b} on ${o}` : b; };
 export const sideText = (s) => ({ l: "left", r: "right" }[s] || "");
 export const FACTOR = { form: "Form check", posture: "Movement path", similarity: "Movement shape", rom: "Range of motion", stability: "Stability", tempo: "Tempo", symmetry: "Symmetry" };
 

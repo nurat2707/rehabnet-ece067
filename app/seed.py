@@ -40,9 +40,10 @@ def main():
     if s.query(User).filter(User.username == "dr.demo").first():
         print("demo data already present - delete app/data/rehabnet.db to start fresh")
         return
-    pw = {k: sec.new_temp_password() for k in ("dr.demo", "asha", "ravi")}
+    pw = {k: sec.new_temp_password() for k in ("dr.demo", "asha", "ravi", "admin")}
     doc = User(role="doctor", username="dr.demo", full_name="Dr. Demo Physio", pw_hash=sec.hash_password(pw["dr.demo"]))
-    s.add(doc); s.commit()
+    s.add_all([doc, User(role="admin", username="admin", full_name="Demo Administrator", pw_hash=sec.hash_password(pw["admin"]))])
+    s.commit()
     asha = User(role="patient", username="asha", full_name="Asha Raman (demo)", pw_hash=sec.hash_password(pw["asha"]),
                 doctor_id=doc.id, condition="Knee rehabilitation - DEMO data replayed from REHAB24-6", birth_year=1968)
     ravi = User(role="patient", username="ravi", full_name="Ravi Kumar (demo)", pw_hash=sec.hash_password(pw["ravi"]),
@@ -94,7 +95,7 @@ def main():
     with open(os.path.join(DATA_DIR, "DEMO_ACCOUNTS.md"), "w") as fh:
         fh.write("# RehabNet demo accounts (local demo only)\n\n| Role | Username | Password |\n|---|---|---|\n")
         fh.write(f"| Doctor | dr.demo | {pw['dr.demo']} |\n| Patient (with 3 weeks of demo history) | asha | {pw['asha']} |\n"
-                 f"| Patient (new) | ravi | {pw['ravi']} |\n\nPatients are asked to change their password at first sign-in "
+                 f"| Patient (new) | ravi | {pw['ravi']} |\n| Administrator | admin | {pw['admin']} |\n\nPatients are asked to change their password at first sign-in "
                  "only when created by a doctor in the app; these demo accounts are not.\n")
     print("accounts written to", os.path.join(DATA_DIR, "DEMO_ACCOUNTS.md"))
 

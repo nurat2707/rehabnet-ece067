@@ -43,8 +43,9 @@ def login(username, pw):
     return {"Authorization": "Bearer " + r.json()["token"]}
 
 
-def activate_patient(username, temp_pw, new_pw="Strong-new-pass-2026"):
-    """Sign in with the temporary password and choose an own one (the server requires it before anything else).
+def activate_patient(username, temp_pw, new_pw="Strong-new-pass-2026", consent=True):
+    """Sign in with the temporary password, choose an own one and agree to the privacy notice (the server requires both
+    before anything else).
     Returns (headers, token)."""
     r = client.post("/api/auth/login", json=dict(username=username, password=temp_pw))
     assert r.status_code == 200, r.text
@@ -52,7 +53,16 @@ def activate_patient(username, temp_pw, new_pw="Strong-new-pass-2026"):
     h = {"Authorization": "Bearer " + tok}
     c = client.post("/api/me/password", json=dict(old_password=temp_pw, new_password=new_pw), headers=h)
     assert c.status_code == 200, c.text
+    if consent:
+        give_consent(h)
     return h, tok
+
+
+def give_consent(h, **kw):
+    body = dict(version=client.get("/api/privacy_notice").json()["version"], language="en", agree=True, adult=True, birth_year=1980)
+    r = client.post("/api/me/consent", json=dict(body, **kw), headers=h)
+    assert r.status_code == 200, r.text
+    return r.json()
 
 
 @pytest.fixture(scope="module")
@@ -96,6 +106,9 @@ def test_patient_flow_and_permissions(doc):
     assert client.get("/api/my/assignments", headers=ph).status_code == 403      # temporary password: change it first
     assert client.post("/api/me/password", json=dict(old_password=tmp_pw, new_password="new-secret-99x"), headers=ph).status_code == 200
     assert client.get("/api/me", headers=ph).json()["must_change_pw"] is False
+    r = client.get("/api/my/assignments", headers=ph)                                # then the privacy notice
+    assert r.status_code == 403 and r.json()["detail"]["code"] == "consent_required"
+    give_consent(ph)
     assert len(client.get("/api/my/assignments", headers=ph).json()) == 2
 
     # patients cannot use doctor endpoints; another doctor cannot see this patient

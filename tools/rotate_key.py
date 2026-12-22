@@ -11,7 +11,8 @@ import sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 from app.server import security as sec  # noqa: E402
-from app.server.db import Baseline, CustomRecording, SessionLocal, init_db  # noqa: E402
+from sqlalchemy import text  # noqa: E402
+from app.server.db import Baseline, CustomRecording, SessionLocal, encrypted_columns, engine, init_db  # noqa: E402
 from app.server.db import Session as ExSession  # noqa: E402
 
 
@@ -20,11 +21,20 @@ def main():
     s = SessionLocal()
     n = 0
     for model in (ExSession, Baseline, CustomRecording):
-        for row in s.query(model).filter(model.data_enc.isnot(None)).yield_per(200):
+        # deleted sessions too: they are kept (hidden) until their retention period ends
+        for row in s.query(model).filter(model.data_enc.isnot(None)).execution_options(include_deleted=True).yield_per(200):
             row.data_enc = sec.rotate_blob(row.data_enc)
             n += 1
         s.commit()
-    print(f"re-encrypted {n} records with the first key in REHABNET_DATA_KEY")
+    s.close()
+    with engine.begin() as con:                 # names, conditions, scores, notes, secrets, requests
+        for table, col in encrypted_columns():
+            rows = con.execute(text(f"SELECT id, {col} FROM {table} WHERE {col} IS NOT NULL")).all()
+            if rows:
+                con.execute(text(f"UPDATE {table} SET {col} = :v WHERE id = :i"),
+                            [dict(v=sec.rotate_blob(v.encode()).decode(), i=i) for i, v in rows])
+                n += len(rows)
+    print(f"re-encrypted {n} values with the first key in REHABNET_DATA_KEY")
 
 
 if __name__ == "__main__":

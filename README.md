@@ -48,6 +48,19 @@ A penetration test found 20 issues (6 high); all are fixed and re-tested - see
 * **Monitoring:** an audit log with address and device; `security.log` for alerts; users see their devices and
   recent security activity.
 
+## Data protection (DPDP Act 2023)
+
+Designed to align with India's Digital Personal Data Protection Act and Rules - see
+[docs/DATA_PROTECTION.md](docs/DATA_PROTECTION.md) for each rule, the code behind it and what the clinic must still do.
+* **Consent:** a privacy notice in English, Hindi and Tamil at the first sign-in; nothing works without it; adults only.
+* **My data:** patients download everything, see who opened their record, ask for corrections or erasure, name a
+  nominee, complain, and withdraw consent (which closes the record to their doctor).
+* **Encryption:** names, conditions, birth years, notes, scores and measurements.
+* **Access log:** every view of patient data.
+* **Retention:** deleted data disappears at once and is erased after a year.
+* **Administrator:** answers requests, sends breach notices, reads the access log; cannot open health records. Create
+  one with `python -P tools/create_admin.py --username admin --name "Your Name"`.
+
 ## What it does
 
 | Who | Feature |
@@ -457,6 +470,7 @@ used only for patients filmed side-on ("matched"). 42 doctors, everyone else as 
 | 12 | Baseline update suggestions as the patient improves | this README, `results/m12/` |
 | 13 | Recording needs the joints in view; wrong-arm hint | this README, `results/m13/` |
 | 14 | KIMORE RGB videos as doctor-created exercises; trunk twists and side bends, check switches, other exercises not counted, faster video files | this README, `results/m14/` |
+| 15 | Data protection for the DPDP Act: consent, My data, encryption of all health fields, access log, retention, administrator | `docs/DATA_PROTECTION.md` |
 
 All five milestones are done; each folder holds the report and slides as .docx/.pptx and .pdf.
 `deliverables/Final/` holds a 12-slide final-review deck (HTML + PDF; also imported into Adobe Express).
@@ -466,7 +480,7 @@ Rebuild documents with `scripts/m*_deliverables.py`, then `tools/to_pdf.ps1 -Fol
 
 ```
 app/server/      FastAPI app: main.py (API + WebSocket), engine.py (live session), security.py, db.py,
-                 baseline.py, progress.py, reports.py
+                 baseline.py, progress.py, reports.py, privacy.py + privacy_notice.py (data protection)
 app/web/         single-page web app (no build step) + vendored MediaPipe for offline use + demo media
 app/tests/       API / end-to-end tests  ->  .venv\Scripts\python -m pytest app/tests -q
 app/build_references.py, app/seed.py

@@ -39,6 +39,16 @@ def require_doctor_mfa() -> bool:
 SESSION_HOURS = float(os.environ.get("REHABNET_SESSION_HOURS", 12))        # absolute lifetime of a sign-in
 SESSION_IDLE_MINUTES = float(os.environ.get("REHABNET_SESSION_IDLE_MINUTES", 120))   # signed out after this idle time
 TEMP_PASSWORD_HOURS = float(os.environ.get("REHABNET_TEMP_PASSWORD_HOURS", 72))      # a temporary password expires
+# data protection (docs/DATA_PROTECTION.md)
+RETENTION_DAYS = max(365, int(os.environ.get("REHABNET_RETENTION_DAYS", 365)))   # deleted data is erased after this; at least a year (DPDP rule 8(3))
+MIN_AGE = 18
+
+
+def privacy_contact() -> str:
+    """The person patients can write to about their data (DPDP rule 9), e.g. "Dr. A. Rao, privacy@clinic.example"."""
+    return os.environ.get("REHABNET_PRIVACY_CONTACT", "").strip()
+
+
 # request limits
 MAX_BODY_BYTES = int(os.environ.get("REHABNET_MAX_BODY_BYTES", 1_000_000))
 MAX_UPLOAD_BYTES = int(os.environ.get("REHABNET_MAX_UPLOAD_BYTES", 12_000_000))   # exercise recordings only
